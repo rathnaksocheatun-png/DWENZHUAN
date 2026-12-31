@@ -35,7 +35,7 @@ def sample_pdf(tmp_path):
     doc = fitz.open()
     page = doc.new_page()
     page.insert_text((72, 72), "DWENZHUAN Test Heading", fontsize=22)
-    page.insert_text((72, 110), "សាកល្បងឯកសារខ្មែរ", fontsize=12)
+    page.insert_text((72, 110), "DWENZHUAN sample body text", fontsize=12)
     doc.save(path)
     doc.close()
     return path
