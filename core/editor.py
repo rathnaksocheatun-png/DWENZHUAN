@@ -62,10 +62,10 @@ def export_text(content: str, kind: str, destination: str) -> str:
             doc.save(docx)
             result = subprocess.run(
                 ["libreoffice", "-env:UserInstallation=file://" + tmp + "/lo-profile",
-                 "--headless", "--convert-to", "pdf", "--outdir", str(target.parent), str(docx)],
+                 "--headless", "--convert-to", "pdf", "--outdir", tmp, str(docx)],
                 capture_output=True, text=True, timeout=180, check=False,
             )
-            generated = target.parent / "edited.pdf"
+            generated = Path(tmp) / "edited.pdf"
             if result.returncode != 0 or not generated.exists():
                 raise RuntimeError("PDF export failed")
             generated.replace(target)
