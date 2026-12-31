@@ -21,12 +21,12 @@
 - បើបញ្ជូនទៅ Admin បរាជ័យ អាចកំណត់ receipt file ID ឡើងវិញ។
 - កែ Admin callback response និងសិទ្ធិ Approve/Reject។
 
-## 2026-12-31 — Test suite Step 10 (PR #2; status pending)
+## 2026-12-31 — Test suite Step 10 (PR #5; merged)
 - បង្កើត pytest config, dev requirements, fixtures និង test modules ចំនួន 7។
-- បន្ថែម GitHub Actions workflow។
-- CI ជុំដំបូងរកឃើញ fixture PDF មិនមាន Khmer font embedded; បានកែ fixture ឱ្យប្រើ body text ដែល portable សម្រាប់ការធ្វើតេស្ត។
-- Tests detector, router, DOCX→PDF និង OCR ត្រូវបាន skip ព្រោះ production modules មិនទាន់មាននៅ main។
-- កុំចាត់ទុក PR #2 ថា CI passing រហូតដល់ Actions បង្ហាញ Success។
+- បន្ថែម GitHub Actions workflow ហើយ CI បង្ហាញ Success មុនពេល Merge។
+- កែ PDF fixture ឱ្យប្រើ body text ដែល portable សម្រាប់ការធ្វើតេស្ត ដោយមិនពឹង Khmer font ដែលមិនបាន embed។
+- Tests ដែលទាក់ទង detector, router, DOCX→PDF និង OCR ត្រូវបាន skip ព្រោះ production modules ទាំងនោះមិនទាន់មានក្នុង main។
+- Merge commit: f359e115b9dc2b775ad11c9d5915832e772b533d។
 
 ## Release policy
 - Production branch: main។
