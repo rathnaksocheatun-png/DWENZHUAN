@@ -72,6 +72,6 @@ def test_timeout_is_killed_and_reported(monkeypatch, tmp_path):
 
     monkeypatch.setattr(libreoffice.shutil, "which", lambda _name: "/usr/bin/soffice")
     monkeypatch.setattr(libreoffice.subprocess, "Popen", lambda *a, **k: SlowProcess())
-    monkeypatch.setattr(libreoffice.os, "name", "nt")
+    monkeypatch.setattr(libreoffice.os, "killpg", lambda *args: None)
     with pytest.raises(ConversionError, match="ហួសពេល"):
         libreoffice.to_pdf(str(source), str(tmp_path / "out"))
