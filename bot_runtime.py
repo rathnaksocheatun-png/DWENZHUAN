@@ -39,8 +39,11 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 message = "រកមិនឃើញ Order ឬ Order នេះមិនស្ថិតក្នុងស្ថានភាពរង់ចាំទេ។"
             else:
                 account = db.session.get(User, order.user_id)
+                other_account = User.query.filter_by(telegram_id=telegram_user.id).first()
                 if account.telegram_id and account.telegram_id != telegram_user.id:
                     message = "គណនី Website នេះបានភ្ជាប់ Telegram ផ្សេងរួចហើយ។ សូមទាក់ទង Admin។"
+                elif other_account and other_account.id != account.id:
+                    message = "Telegram នេះបានភ្ជាប់ជាមួយគណនី Website ផ្សេងរួចហើយ។ សូមទាក់ទង Admin។"
                 else:
                     order.telegram_id = telegram_user.id
                     db.session.commit()
@@ -100,6 +103,10 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     telegram_id = update.effective_user.id
     flask_app = context.application.bot_data["flask_app"]
     photo = update.effective_message.photo[-1]
+    if update.effective_chat.type != "private":
+        await update.effective_message.reply_text("សូមផ្ញើបង្កាន់ដៃក្នុង Chat ផ្ទាល់ខ្លួនជាមួយ DWENZHUAN Bot ប៉ុណ្ណោះ។")
+        return
+
     with flask_app.app_context():
         order = (Payment.query.filter_by(telegram_id=telegram_id, status="pending")
                  .order_by(Payment.created_at.desc()).first())
@@ -107,6 +114,12 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             db.session.remove()
             await update.effective_message.reply_text(
                 "មិនមាន Order កំពុងរង់ចាំសម្រាប់គណនីនេះទេ។ សូមបើកតំណ Order ពី Website ជាមុន។"
+            )
+            return
+        if order.receipt_file_id:
+            db.session.remove()
+            await update.effective_message.reply_text(
+                "បានទទួលបង្កាន់ដៃសម្រាប់ Order នេះរួចហើយ។ សូមរង់ចាំ Admin ពិនិត្យ។"
             )
             return
         order.receipt_file_id = photo.file_id
@@ -129,9 +142,22 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         InlineKeyboardButton("បដិសេធ", callback_data=f"pay:reject:{order_id}"),
     ]])
     caption = f"DWENZHUAN Payment Review\nOrder: {order_id}\nPackage: {package}\nAmount: ${amount}\nTelegram ID: {telegram_id}"
-    await context.bot.send_photo(
-        chat_id=admin_chat_id, photo=photo.file_id, caption=caption, reply_markup=keyboard
-    )
+    try:
+        await context.bot.send_photo(
+            chat_id=admin_chat_id, photo=photo.file_id, caption=caption, reply_markup=keyboard
+        )
+    except Exception:
+        logger.exception("Failed to forward receipt for order %s to Admin.", order_id)
+        with flask_app.app_context():
+            failed_order = Payment.query.filter_by(order_id=order_id, status="pending").first()
+            if failed_order and failed_order.receipt_file_id == photo.file_id:
+                failed_order.receipt_file_id = None
+                db.session.commit()
+            db.session.remove()
+        await update.effective_message.reply_text(
+            "មិនអាចបញ្ជូនបង្កាន់ដៃទៅ Admin បានទេ។ សូមពិនិត្យការកំណត់ Admin ហើយផ្ញើម្ដងទៀត។"
+        )
+        return
     await update.effective_message.reply_text(
         f"បានទទួលបង្កាន់ដៃសម្រាប់ Order #{order_id}។ កំពុងរង់ចាំ Admin ពិនិត្យ។"
     )
