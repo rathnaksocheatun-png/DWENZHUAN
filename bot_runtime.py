@@ -52,6 +52,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     message = (
                         f"បានភ្ជាប់ Order #{order.order_id} ជាមួយ Telegram របស់អ្នក។\n"
                         f"កញ្ចប់៖ {order.package} | តម្លៃ៖ ${order.amount}\n"
+                        f"ឈ្មោះគណនីដែលបានបញ្ចូល៖ {order.bank_account_name or 'មិនបានបញ្ចូល'}\n"
                         "សូមស្កេន KHQR នៅលើ Website ហើយផ្ញើរូបបង្កាន់ដៃនៅក្នុង Chat នេះ។"
                     )
             db.session.remove()
@@ -112,8 +113,6 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     with flask_app.app_context():
-        order = (Payment.query.filter_by(telegram_id=telegram_id, status="pending")
-                 .order_by(Payment.created_at.desc()).first())
         selected_order_id = context.user_data.get("order_id")
         pending_query = Payment.query.filter_by(telegram_id=telegram_id, status="pending")
         if selected_order_id:
@@ -153,7 +152,9 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         InlineKeyboardButton("អនុម័ត", callback_data=f"pay:approve:{order_id}"),
         InlineKeyboardButton("បដិសេធ", callback_data=f"pay:reject:{order_id}"),
     ]])
-    caption = f"DWENZHUAN Payment Review\nOrder: {order_id}\nPackage: {package}\nAmount: ${amount}\nBank account name: {bank_account_name}\nTelegram ID: {telegram_id}"
+    caption = (f"ការពិនិត្យការទូទាត់ DWENZHUAN\nលេខ Order៖ {order_id}\n"
+               f"កញ្ចប់៖ {package}\nចំនួនទឹកប្រាក់៖ ${amount}\n"
+               f"ឈ្មោះគណនី៖ {bank_account_name}\nTelegram ID៖ {telegram_id}")
     try:
         await context.bot.send_photo(
             chat_id=admin_chat_id, photo=photo.file_id, caption=caption, reply_markup=keyboard
