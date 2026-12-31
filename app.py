@@ -14,6 +14,7 @@ from config import Config
 from core.pdf_to_docx import PdfConversionError, convert as convert_pdf_to_docx
 from database import Conversion, is_unlocked, unlock_expiry
 from extensions import bcrypt, csrf, db, login_manager
+from bot_runtime import start_bot
 
 logging.basicConfig(level=logging.INFO)
 
@@ -26,6 +27,10 @@ app.register_blueprint(auth)
 
 with app.app_context():
     db.create_all()
+
+# ចាប់ផ្ដើម Telegram Bot លើ Railway ដោយឡែកពី Flask request
+if os.getenv("RAILWAY_ENVIRONMENT"):
+    start_bot(app)
 
 # បញ្ជីឧបករណ៍ (កែនៅទីនេះតែមួយកន្លែង)
 TOOLS = {
