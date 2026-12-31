@@ -25,7 +25,7 @@ def test_office_file_converts(monkeypatch, tmp_path, extension):
 
     def fake_popen(command, **kwargs):
         captured["command"] = command
-        captured["produced"] = tmp_path / "sample.pdf"
+        captured["produced"] = __import__("pathlib").Path(command[-2]) / "sample.pdf"
         return FakeProcess()
 
     monkeypatch.setattr(libreoffice.shutil, "which", lambda name: "/usr/bin/soffice")
