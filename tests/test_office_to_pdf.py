@@ -65,8 +65,12 @@ def test_timeout_is_killed_and_reported(monkeypatch, tmp_path):
 
     class SlowProcess:
         pid = 123
-        def communicate(self, timeout):
-            raise subprocess.TimeoutExpired("soffice", timeout)
+        calls = 0
+        def communicate(self, timeout=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise subprocess.TimeoutExpired("soffice", timeout)
+            return b"", b""
         def kill(self):
             pass
 
