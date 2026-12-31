@@ -12,6 +12,9 @@ from werkzeug.utils import secure_filename
 from auth import auth
 from config import Config
 from core.pdf_to_docx import PdfConversionError, convert as convert_pdf_to_docx
+from core.docx_to_pdf import convert as convert_docx_to_pdf
+from core.pptx_to_pdf import convert as convert_pptx_to_pdf
+from core.errors import ConversionError
 from database import Conversion, Payment, create_order, is_unlocked, unlock_expiry
 from extensions import bcrypt, csrf, db, login_manager
 from bot_runtime import start_bot
@@ -169,6 +172,59 @@ def pdf_to_docx():
             download_name=f"{Path(filename).stem}.docx",
             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
+
+
+def _convert_office_to_pdf(upload_field: str, expected_ext: str, tool_name: str, converter):
+    """DOCX/PPTX ទៅ PDF ដោយពិនិត្យ Login, Unlock និងប្រភេទឯកសារ។"""
+    if not is_unlocked(current_user.telegram_id):
+        abort(403, "គណនីរបស់អ្នកកំពុងចាក់សោ។")
+    uploaded = request.files.get(upload_field)
+    if not uploaded or not uploaded.filename:
+        abort(400, "សូមជ្រើសរើសឯកសារដែលត្រូវបម្លែង។")
+    original_name = uploaded.filename
+    if Path(original_name).suffix.lower() != expected_ext:
+        abort(400, f"អាចបញ្ចូលតែឯកសារ {expected_ext.upper()} ប៉ុណ្ណោះ។")
+    filename = secure_filename(original_name)
+    if not filename or Path(filename).suffix.lower() != expected_ext:
+        filename = f"document{expected_ext}"
+
+    with tempfile.TemporaryDirectory(prefix="dwenzhuan-") as tmp:
+        source = Path(tmp) / filename
+        output = Path(tmp) / "output"
+        uploaded.save(source)
+        try:
+            result = converter(str(source), str(output))
+        except ConversionError as exc:
+            db.session.add(Conversion(user_id=current_user.id, tool=tool_name,
+                                      filename=original_name[:255], status="failed"))
+            db.session.commit()
+            abort(422, str(exc))
+        except Exception:
+            db.session.add(Conversion(user_id=current_user.id, tool=tool_name,
+                                      filename=original_name[:255], status="failed"))
+            db.session.commit()
+            logging.exception("Office-to-PDF conversion failed.")
+            abort(422, "មិនអាចបម្លែងឯកសារបានទេ។")
+        db.session.add(Conversion(user_id=current_user.id, tool=tool_name,
+                                  filename=original_name[:255], status="done"))
+        db.session.commit()
+        return send_file(result, as_attachment=True,
+                         download_name=f"{Path(filename).stem}.pdf",
+                         mimetype="application/pdf")
+
+
+@app.post("/convert/docx-to-pdf")
+@login_required
+def docx_to_pdf():
+    """បម្លែង Word (.docx) ទៅ PDF។"""
+    return _convert_office_to_pdf("file", ".docx", "word", convert_docx_to_pdf)
+
+
+@app.post("/convert/pptx-to-pdf")
+@login_required
+def pptx_to_pdf():
+    """បម្លែង PowerPoint (.pptx) ទៅ PDF។"""
+    return _convert_office_to_pdf("file", ".pptx", "ppt", convert_pptx_to_pdf)
 
 
 @app.errorhandler(413)
