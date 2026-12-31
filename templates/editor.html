@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}កែឯកសារ | DWENZHUAN{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width: 980px;">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h1 class="h3 mb-1">កែសម្រួលឯកសារ</h1>
+      <p class="text-muted mb-0">{{ artifact.filename }} · {{ artifact.output_type|upper }}</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('dashboard') }}">ត្រឡប់ Dashboard</a>
+  </div>
+
+  {% if saved %}
+    <div class="alert alert-success" role="status">បានរក្សាទុកការកែប្រែរួចរាល់។</div>
+  {% endif %}
+  <div class="alert alert-info">
+    Editor ជំនាន់ដំបូងនេះអាចកែអត្ថបទបាន។ ការនាំចេញនឹងបង្កើតឯកសារថ្មីពីអត្ថបទដែលបានកែ
+    ហើយមិនរក្សារូបភាព តារាង ឬប្លង់ដើមទាំងអស់ទេ។
+  </div>
+
+  <form method="post" action="{{ url_for('edit_artifact', token=artifact.token) }}" class="card shadow-sm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>អត្ថបទក្នុងឯកសារ</strong>
+      <span class="small text-muted">កែអត្ថបទ រួចចុច Save</span>
+    </div>
+    <div class="card-body">
+      <textarea class="form-control" name="content" rows="22" maxlength="2000000"
+        spellcheck="false" style="font-family: 'Khmer OS Siemreap', sans-serif; line-height: 1.8;">{{ artifact.content }}</textarea>
+    </div>
+    <div class="card-footer d-flex flex-wrap gap-2">
+      <button class="btn btn-primary" type="submit">💾 Save Changes</button>
+    </div>
+  </form>
+
+  <form method="post" action="{{ url_for('export_artifact', token=artifact.token) }}" class="mt-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-success w-100" type="submit">⬇ Export {{ artifact.output_type|upper }}</button>
+    <p class="form-text mt-2">សូម Save Changes មុន Export ដើម្បីទទួលបានអត្ថបទថ្មីបំផុត។</p>
+  </form>
+</section>
+{% endblock %}

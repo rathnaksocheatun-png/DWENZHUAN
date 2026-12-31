@@ -2,11 +2,13 @@
 import logging
 import os
 import tempfile
+import uuid
+import shutil
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, render_template, request, send_file
+from flask import Flask, abort, jsonify, render_template, request, send_file, redirect, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import text
 
@@ -19,11 +21,12 @@ from core.docx_to_pdf import convert as convert_docx_to_pdf
 from core.pdf_to_pptx import convert as convert_pdf_to_pptx
 from core.pptx_to_pdf import convert as convert_pptx_to_pdf
 from database import (
-    Conversion, Payment, create_order, is_unlocked, migrate_schema,
+    Artifact, Conversion, Payment, create_order, is_unlocked, migrate_schema,
     unlock_expiry, utcnow,
 )
 from extensions import bcrypt, csrf, db, login_manager
 from bot_runtime import start_bot
+from core.editor import extract_text, export_text
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -234,17 +237,31 @@ def _run_conversion(key):
                 logger.exception("ការបម្លែង %s បរាជ័យ។", key)
                 abort(422, "បម្លែងឯកសារមិនបានសម្រេច។ សូមពិនិត្យឯកសាររបស់អ្នក។")
 
+            # Keep converted files on Railway's persistent /data volume, not /tmp.
+            storage_root = Path(os.getenv("DWENZHUAN_STORAGE", "/data/dwenzhuan-artifacts"))
+            storage_root.mkdir(parents=True, exist_ok=True)
+            token = uuid.uuid4().hex
+            stored_name = f"{token}.{tool['output_type']}"
+            stored_path = storage_root / stored_name
+            shutil.copy2(result, stored_path)
+            try:
+                editable_content = extract_text(str(stored_path), tool["output_type"])
+            except Exception:
+                logger.exception("មិនអាចទាញយកអត្ថបទសម្រាប់ Editor បានទេ។")
+                editable_content = ""
+            artifact = Artifact(
+                token=token, user_id=current_user.id,
+                filename=f"{Path(safe_name).stem}.{tool['output_type']}",
+                output_type=tool["output_type"], file_path=str(stored_path),
+                content=editable_content,
+            )
+            db.session.add(artifact)
             db.session.add(Conversion(
                 user_id=current_user.id, tool=tool["tool"],
                 filename=original_name, status="done",
             ))
             db.session.commit()
-            response = send_file(
-                result, as_attachment=True,
-                download_name=f"{Path(safe_name).stem}.{tool['output_type']}",
-                mimetype=tool["mime"],
-            )
-            return response
+            return redirect(url_for("edit_artifact", token=token))
     except FileValidationError as error:
         db.session.add(Conversion(
             user_id=current_user.id, tool=tool["tool"],
@@ -252,6 +269,40 @@ def _run_conversion(key):
         ))
         db.session.commit()
         abort(400, str(error))
+
+
+
+@app.route("/editor/<token>", methods=["GET", "POST"])
+@login_required
+def edit_artifact(token):
+    """Edit extracted document text in the browser and save it to persistent storage."""
+    artifact = Artifact.query.filter_by(token=token, user_id=current_user.id).first_or_404()
+    if request.method == "POST":
+        content = request.form.get("content", "")
+        if len(content) > 2_000_000:
+            abort(413)
+        artifact.content = content
+        db.session.commit()
+        return redirect(url_for("edit_artifact", token=token, saved="1"))
+    return render_template("editor.html", artifact=artifact, saved=request.args.get("saved") == "1")
+
+
+@app.post("/editor/<token>/export")
+@login_required
+def export_artifact(token):
+    """Export the latest edited text in the original converted format."""
+    artifact = Artifact.query.filter_by(token=token, user_id=current_user.id).first_or_404()
+    output_type = artifact.output_type
+    storage_root = Path(os.getenv("DWENZHUAN_STORAGE", "/data/dwenzhuan-artifacts"))
+    storage_root.mkdir(parents=True, exist_ok=True)
+    export_path = storage_root / f"{artifact.token}-edited.{output_type}"
+    try:
+        export_text(artifact.content or "", output_type, str(export_path))
+    except Exception:
+        logger.exception("ការនាំចេញឯកសារបរាជ័យ។")
+        abort(422, "មិនអាច Export ឯកសារបានទេ។ សូមសាកល្បងម្ដងទៀត។")
+    return send_file(export_path, as_attachment=True,
+                     download_name=f"{Path(artifact.filename).stem}-edited.{output_type}")
 
 
 @app.post("/convert/pdf-to-docx")
