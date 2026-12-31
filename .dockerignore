@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.zip
+archive/
+drafts/
+venv/
+.venv/
+instance/
+README.md

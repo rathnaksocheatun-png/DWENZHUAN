@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}បង្កើតគណនី | DWENZHUAN{% endblock %}
+{% block content %}
+<div class="container py-5 form-box">
+  <h1 class="h3 text-center">បង្កើតគណនី</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="username">ឈ្មោះអ្នកប្រើ</label>
+    <input class="form-control mb-3" id="username" name="username" autocomplete="username" required>
+    <label class="form-label" for="password">ពាក្យសម្ងាត់</label>
+    <input class="form-control mb-3" id="password" name="password" type="password" autocomplete="new-password" required>
+    <label class="form-label" for="confirm">បញ្ជាក់ពាក្យសម្ងាត់</label>
+    <input class="form-control mb-3" id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+    <button class="btn btn-accent w-100">បង្កើតគណនី</button>
+  </form>
+  <p class="text-center mt-3"><a href="{{ url_for('auth.login') }}">មានគណនីហើយ? ចូលគណនី</a></p>
+</div>
+{% endblock %}

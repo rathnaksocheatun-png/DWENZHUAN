@@ -1,0 +1,8 @@
+# ឯកសារសម្ងាត់ និងឯកសារបណ្ដោះអាសន្ន
+.env
+__pycache__/
+*.pyc
+*.db
+venv/
+.venv/
+instance/
