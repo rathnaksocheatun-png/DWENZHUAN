@@ -1,11 +1,12 @@
 """In-browser text editor and export endpoints for converted documents."""
-import os
 import tempfile
 import uuid
 from pathlib import Path
 
-import fitz
+import pymupdf
 from docx import Document
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 from flask import Blueprint, abort, jsonify, render_template, request, send_file
 from flask_login import current_user, login_required
 from pptx import Presentation
@@ -19,19 +20,35 @@ editor = Blueprint("editor", __name__)
 
 
 def extract_text(path, file_type):
-    """Extract editable text from the converted result; complex layout is not retained."""
+    """Extract editable text, including DOCX table cells; complex layout is not retained."""
     if file_type == "docx":
         doc = Document(path)
-        return "\n\n".join(p.text for p in doc.paragraphs if p.text.strip())
+        parts = []
+        # Walk body elements in document order so paragraphs and tables stay in sequence.
+        for child in doc.element.body.iterchildren():
+            if child.tag.endswith("}p"):
+                paragraph = Paragraph(child, doc)
+                if paragraph.text.strip():
+                    parts.append(paragraph.text)
+            elif child.tag.endswith("}tbl"):
+                table = Table(child, doc)
+                for row in table.rows:
+                    cells = [cell.text.replace("\\n", " / ").strip() for cell in row.cells]
+                    if any(cells):
+                        parts.append("  |  ".join(cells))
+        return "\\n\\n".join(parts)
     if file_type == "pptx":
         deck = Presentation(path)
         parts = []
         for index, slide in enumerate(deck.slides, 1):
             parts.append(f"[Slide {index}]")
-            parts.extend(shape.text for shape in slide.shapes if getattr(shape, "has_text_frame", False) and shape.text.strip())
-        return "\n\n".join(parts)
-    with fitz.open(path) as pdf:
-        return "\n\n".join(page.get_text("text") for page in pdf)
+            parts.extend(
+                shape.text for shape in slide.shapes
+                if getattr(shape, "has_text_frame", False) and shape.text.strip()
+            )
+        return "\\n\\n".join(parts)
+    with pymupdf.open(path) as pdf:
+        return "\\n\\n".join(page.get_text("text") for page in pdf)
 
 
 @editor.get("/editor/<artifact_id>")
