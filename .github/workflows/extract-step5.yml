@@ -1,0 +1,48 @@
+name: Extract DWENZHUAN Step 5 archive
+
+on:
+  push:
+    branches:
+      - chore/extract-step5-zip
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chore/extract-step5-zip
+      - name: Extract Step 5 safely
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive = Path('dwenzhuan-step5.zip')
+          target = Path('archive/extracted/step5')
+          target.mkdir(parents=True, exist_ok=True)
+          with ZipFile(archive) as zf:
+              names = zf.namelist()
+              allowed = [n for n in names if n.startswith('core/') and n.endswith('.py') and '..' not in Path(n).parts]
+              if not allowed:
+                  raise SystemExit('No expected core Python files found in Step 5 ZIP')
+              for name in allowed:
+                  destination = target / Path(name)
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes(zf.read(name))
+          lines = ['# DWENZHUAN Step 5 — Extracted files', '', 'ឯកសារនេះត្រូវបានស្រង់ចេញពី dwenzhuan-step5.zip។ ZIP ដើមនៅតែរក្សាទុកនៅ Root របស់ Repository។', '', '## បញ្ជីឯកសារ', '']
+          lines += ['- ' + n for n in allowed]
+          lines += ['', '## សេចក្តីសម្គាល់', '', '- ឯកសារទាំងនេះជាឯកសាររក្សាទុកសម្រាប់ពិនិត្យ និងប្រៀបធៀបប៉ុណ្ណោះ។ មិនបានដាក់ជំនួសឯកសារក្នុង core/ សកម្មទេ។', '- ត្រូវពិនិត្យ import, dependencies, API និង tests មុនពេលបញ្ចូលទៅកម្មវិធីសកម្ម។', '']
+          (target / 'README.md').write_text('\n'.join(lines), encoding='utf-8')
+          print('\n'.join(allowed))
+          PY
+      - name: Commit extracted files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add archive/extracted/step5
+          git diff --cached --quiet || git commit -m 'Extract Step 5 ZIP archive'
+          git push
