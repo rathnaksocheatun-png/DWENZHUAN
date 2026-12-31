@@ -165,7 +165,6 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def review_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
     allowed = _admin_user_ids()
     if str(query.from_user.id) not in allowed:
         await query.answer("គ្មានសិទ្ធិ Admin ទេ។", show_alert=True)
@@ -173,8 +172,13 @@ async def review_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     parts = (query.data or "").split(":")
     if len(parts) != 3:
+        await query.answer("ទិន្នន័យមិនត្រឹមត្រូវ។", show_alert=True)
         return
     action, order_id = parts[1], parts[2]
+    if action not in {"approve", "reject"}:
+        await query.answer("សកម្មភាពមិនត្រឹមត្រូវ។", show_alert=True)
+        return
+    await query.answer()
     flask_app = context.application.bot_data["flask_app"]
     with flask_app.app_context():
         order = Payment.query.filter_by(order_id=order_id).first()
