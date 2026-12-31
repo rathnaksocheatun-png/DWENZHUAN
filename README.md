@@ -1,8 +1,8 @@
 # DWENZHUAN — Document Convert, Every Format
 
-DWENZHUAN ជា Web Application ប្រើ Flask សម្រាប់គ្រប់គ្រងគណនី កម្មង់កញ្ចប់ប្រើប្រាស់ និងបម្លែង PDF ទៅ DOCX។
+DWENZHUAN ជា Web Application ប្រើ Flask សម្រាប់គ្រប់គ្រងគណនី កម្មង់កញ្ចប់ប្រើប្រាស់ និងបម្លែងឯកសារ PDF/Word/PowerPoint។
 
-> ស្ថានភាព Source Code នៅ main៖ PDF → DOCX ជា converter ដែលភ្ជាប់ពិត។ DOCX → PDF, PDF → PPTX និង PPTX → PDF មិនទាន់មាន route/converter សកម្មទេ ទោះបី UI មាន Tool cards ក៏ដោយ។
+> ស្ថានភាពកូដក្នុង PR នេះ៖ PDF → DOCX, DOCX → PDF, PPTX → PDF និង PDF → PPTX មាន converter និង Flask route។ PDF → PPTX បង្កើត Text Box ដែលអាចកែអត្ថបទបាន និងរក្សារូបភាពជារូបភាព PowerPoint; layout អាចខុសពី PDF ដើម ហើយមិនធានាថាតារាង/គំនូរវ៉ិចទ័រទាំងអស់កែបានដាច់ដោយឡែក។
 
 ## ១. តម្រូវការមុនដំឡើង
 - Python 3.11 និង Git
@@ -63,7 +63,7 @@ python app.py
 - config.py — Environment configuration
 - database.py — SQLAlchemy models និង Order/Unlock logic
 - bot_runtime.py — Telegram polling runtime ដែល app.py ចាប់ផ្ដើមលើ Railway
-- core/pdf_to_docx.py — PDF → DOCX
+- core/pdf_to_docx.py — PDF → DOCX\n- core/docx_to_pdf.py និង core/pptx_to_pdf.py — Office → PDF តាម LibreOffice\n- core/pdf_to_pptx.py — PDF → PPTX ដោយ Text Box ដែលអាចកែបាន
 - extensions.py — Flask extensions
 - templates/ និង static/ — UI
 - Dockerfile — Python 3.11, LibreOffice packages, Khmer OS fonts និង Gunicorn

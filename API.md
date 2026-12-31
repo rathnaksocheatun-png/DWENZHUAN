@@ -18,7 +18,7 @@
 | POST | /api/create-order | ត្រូវការ | បង្កើត Payment Order |
 | POST | /convert/pdf-to-docx | ត្រូវការ + Unlock | Upload PDF និងទាញ DOCX |
 
-Routes DOCX → PDF, PDF → PPTX និង PPTX → PDF មិនទាន់មានក្នុង source code សកម្ម។
+Routes DOCX → PDF, PDF → PPTX និង PPTX → PDF មានក្នុង source code សកម្ម។
 
 ## ២. POST /api/create-order
 
@@ -90,3 +90,15 @@ GET /health ត្រឡប់ HTTP 200 និង JSON៖
 
 ## ៥. ចំណាំ Client
 កុំទុកចិត្ត amount/duration ពី Browser។ កុំបង្ហាញការទូទាត់ជោគជ័យមុន Admin អនុម័ត។ Endpoint create-order មិនមាន KHQR payload ពិតក្នុងកំណែបច្ចុប្បន្ន។
+
+## ៥. POST /convert/pdf-to-pptx
+
+- Login និង Unlock ត្រូវសកម្ម។
+- multipart/form-data field ឈ្មោះ `file` និង extension `.pdf`។
+- អនុញ្ញាតឯកសាររហូតដល់ 25 MiB តាម Flask upload limit។
+- Success: PowerPoint (.pptx) attachment; អត្ថបទក្នុង PDF ត្រូវបានបង្កើតជា Text Box ដែលអាចកែបាន។
+- រូបភាព PDF ត្រូវបានបញ្ចូលជារូបភាព PowerPoint ដែលអាចផ្លាស់ទី/ប្ដូរទំហំបាន។
+- ទម្រង់អក្សរ និងទីតាំងអាចខុសពី PDF ដើមបន្តិច; តារាង/គំនូរវ៉ិចទ័រមិនត្រូវបានធានាថាអាចកែជាធាតុដាច់ដោយឡែក។
+- PDF ជាប់ពាក្យសម្ងាត់ ឯកសារមិនត្រឹមត្រូវ ឬមានលើស 200 ទំព័រ ត្រូវបានបដិសេធ។
+- 403: គណនីកំពុងចាក់សោ; 400: file/extension មិនត្រឹមត្រូវ; 413: លើស 25 MiB; 422: បម្លែងបរាជ័យ។
+- កត់ Conversion history ជា done ឬ failed។

@@ -15,6 +15,7 @@ from core.pdf_to_docx import PdfConversionError, convert as convert_pdf_to_docx
 from core.errors import ConversionError
 from core.docx_to_pdf import convert as convert_docx_to_pdf
 from core.pptx_to_pdf import convert as convert_pptx_to_pdf
+from core.pdf_to_pptx import convert as convert_pdf_to_pptx
 from database import Conversion, Payment, create_order, is_unlocked, unlock_expiry
 from extensions import bcrypt, csrf, db, login_manager
 from bot_runtime import start_bot
@@ -171,6 +172,52 @@ def pdf_to_docx():
             as_attachment=True,
             download_name=f"{Path(filename).stem}.docx",
             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+
+@app.post("/convert/pdf-to-pptx")
+@login_required
+def pdf_to_pptx():
+    """បម្លែង PDF ទៅ PowerPoint ដែលអត្ថបទអាចកែបាន។"""
+    if not is_unlocked(current_user.telegram_id):
+        abort(403, "គណនីរបស់អ្នកកំពុងចាក់សោ។")
+    uploaded = request.files.get("file")
+    if not uploaded or not uploaded.filename:
+        abort(400, "សូមជ្រើសរើសឯកសារ PDF។")
+    original_name = uploaded.filename
+    if Path(original_name).suffix.lower() != ".pdf":
+        abort(400, "អាចបញ្ចូលតែឯកសារ PDF ប៉ុណ្ណោះ។")
+    filename = secure_filename(original_name)
+    if not filename or Path(filename).suffix.lower() != ".pdf":
+        filename = "document.pdf"
+
+    with tempfile.TemporaryDirectory(prefix="dwenzhuan-") as tmp:
+        source = Path(tmp) / filename
+        output = Path(tmp) / "output"
+        uploaded.save(source)
+        try:
+            result = convert_pdf_to_pptx(str(source), str(output))
+        except ConversionError as exc:
+            db.session.add(Conversion(
+                user_id=current_user.id, tool="pdf_ppt",
+                filename=original_name[:255], status="failed",
+            ))
+            db.session.commit()
+            abort(422, str(exc))
+        except Exception:
+            db.session.rollback()
+            logging.exception("Unexpected PDF-to-PPTX conversion error.")
+            abort(422, "បម្លែងឯកសារមិនបានសម្រេច។")
+
+        db.session.add(Conversion(
+            user_id=current_user.id, tool="pdf_ppt",
+            filename=original_name[:255], status="done",
+        ))
+        db.session.commit()
+        return send_file(
+            result, as_attachment=True,
+            download_name=f"{Path(filename).stem}.pptx",
+            mimetype="application/vnd.openxmlformats-officedocument.presentationml.presentation",
         )
 
 
