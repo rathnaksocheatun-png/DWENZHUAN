@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Editor | DWENZHUAN{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width: 980px;">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div><h1 class="h3 mb-1">Document Editor</h1><p class="text-muted mb-0">{{ artifact.filename }}</p></div>
+    <span class="badge text-bg-primary">{{ artifact.output_type|upper }}</span>
+  </div>
+  <div class="alert alert-info small">អ្នកអាចកែអត្ថបទ រក្សាទុក និង Export បាន។ ការកែតាម Editor នេះផ្អែកលើអត្ថបទ ដូច្នេះតារាង រូបភាព និងប្លង់ស្មុគស្មាញពីឯកសារដើមអាចមិនរក្សាដដែល។</div>
+  <div class="card shadow-sm">
+    <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="selectAllText">ជ្រើសអត្ថបទទាំងអស់</button>
+      <button class="btn btn-sm btn-primary" type="button" id="saveEditor">Save</button>
+      <span class="small text-muted ms-auto" id="editorStatus" role="status">បានបើក Editor</span>
+    </div>
+    <div class="card-body">
+      <input type="hidden" id="editorCsrfToken" value="{{ csrf_token() }}">\n      <textarea id="documentContent" class="form-control" rows="22" spellcheck="false">{{ artifact.content }}</textarea>
+    </div>
+    <div class="card-footer d-flex flex-wrap gap-2">
+      <form method="post" action="{{ url_for('editor.export_document', artifact_id=artifact.public_id) }}" id="exportForm" class="d-flex flex-wrap gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="content" id="exportContent">
+        <button class="btn btn-success" type="submit">Export {{ artifact.output_type|upper }}</button>
+      </form>
+      <a class="btn btn-outline-secondary" href="{{ url_for('dashboard') }}">ត្រឡប់ Dashboard</a>
+    </div>
+  </div>
+</section>
+<script>
+(() => {
+  const area = document.getElementById('documentContent');
+  const status = document.getElementById('editorStatus');
+  const save = document.getElementById('saveEditor');
+  const token = document.getElementById('editorCsrfToken').value;
+  const url = {{ url_for('editor.save_document', artifact_id=artifact.public_id)|tojson }};
+  save.addEventListener('click', async () => {
+    save.disabled = true; status.textContent = 'កំពុងរក្សាទុក...';
+    try {
+      const response = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':token}, body:JSON.stringify({content:area.value})});
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Save failed');
+      status.textContent = 'បានរក្សាទុក';
+    } catch (error) { status.textContent = error.message; }
+    finally { save.disabled = false; }
+  });
+  document.getElementById('selectAllText').addEventListener('click', () => { area.focus(); area.select(); });
+  document.getElementById('exportForm').addEventListener('submit', () => { document.getElementById('exportContent').value = area.value; });
+})();
+</script>
+{% endblock %}

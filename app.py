@@ -6,7 +6,7 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, render_template, request, send_file
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import text
 
@@ -19,11 +19,12 @@ from core.docx_to_pdf import convert as convert_docx_to_pdf
 from core.pdf_to_pptx import convert as convert_pdf_to_pptx
 from core.pptx_to_pdf import convert as convert_pptx_to_pdf
 from database import (
-    Conversion, Payment, create_order, is_unlocked, migrate_schema,
+    Artifact, Conversion, Payment, create_order, is_unlocked, migrate_schema,
     unlock_expiry, utcnow,
 )
 from extensions import bcrypt, csrf, db, login_manager
 from bot_runtime import start_bot
+from editor import editor as editor_blueprint, create_artifact, extract_text
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
 for extension in (db, bcrypt, csrf, login_manager):
     extension.init_app(app)
 app.register_blueprint(auth)
+app.register_blueprint(editor_blueprint)
 
 with app.app_context():
     db.create_all()
@@ -239,12 +241,14 @@ def _run_conversion(key):
                 filename=original_name, status="done",
             ))
             db.session.commit()
-            response = send_file(
-                result, as_attachment=True,
-                download_name=f"{Path(safe_name).stem}.{tool['output_type']}",
-                mimetype=tool["mime"],
+            editable_text = extract_text(result, tool["output_type"])
+            artifact = create_artifact(
+                user_id=current_user.id,
+                filename=f"{Path(safe_name).stem}.{tool['output_type']}",
+                output_type=tool["output_type"],
+                content=editable_text,
             )
-            return response
+            return redirect(url_for("editor.edit_document", artifact_id=artifact.public_id))
     except FileValidationError as error:
         db.session.add(Conversion(
             user_id=current_user.id, tool=tool["tool"],

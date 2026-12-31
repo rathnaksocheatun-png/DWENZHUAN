@@ -69,6 +69,18 @@ class Conversion(db.Model):
     status = db.Column(db.String(10), default="done", nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
+class Artifact(db.Model):
+    """Editable text document owned by one account."""
+    __tablename__ = "artifacts"
+    id = db.Column(db.Integer, primary_key=True)
+    public_id = db.Column(db.String(32), unique=True, index=True, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True, nullable=False)
+    filename = db.Column(db.String(255), nullable=False)
+    output_type = db.Column(db.String(8), nullable=False)
+    content = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
 
 def migrate_schema():
     """បន្ថែម column ថ្មីដោយមិនលុបទិន្នន័យចាស់។"""
