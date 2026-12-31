@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}ផ្ទាំងគ្រប់គ្រង | DWENZHUAN{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="h4">សួស្ដី {{ current_user.username }}</h1>
+  {% if expires %}
+    <div class="alert alert-success">🔓 បានបើក រហូតដល់ {{ expires.strftime('%d/%m/%Y %H:%M') }} (ម៉ោងកម្ពុជា)</div>
+  {% else %}
+    <div class="alert alert-warning">🔒 កំពុងចាក់សោ</div>
+  {% endif %}
+  {% if not current_user.telegram_id %}
+    <p>លេខកូដភ្ជាប់ Telegram (កុំចែកឲ្យអ្នកដទៃ)៖ <code>{{ current_user.link_code }}</code></p>
+  {% endif %}
+
+  <h2 class="h5 mt-4">ប្រវត្តិបំប្លែង</h2>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>ឧបករណ៍</th><th>ឯកសារ</th><th>ស្ថានភាព</th></tr></thead>
+      <tbody>
+        {% for c in history %}
+          <tr><td>{{ c.tool }}</td><td>{{ c.filename }}</td><td>{{ "រួចរាល់" if c.status == "done" else "បរាជ័យ" }}</td></tr>
+        {% else %}
+          <tr><td colspan="3">មិនទាន់មានប្រវត្តិទេ។</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

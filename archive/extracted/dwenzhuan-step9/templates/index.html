@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- ផ្នែក Hero -->
+<section class="hero text-center">
+  <div class="container">
+    <h1>ធ្វើឯកសារការិយាល័យបានលឿន និងងាយស្រួល</h1>
+    <p>Word, Excel និង PowerPoint នៅកន្លែងតែមួយ</p>
+    <a href="#features" class="btn btn-accent btn-lg">មើលឧបករណ៍</a>
+  </div>
+</section>
+
+<!-- កាតមុខងារទាំង ៤ -->
+<section id="features" class="container py-5">
+  <div class="row g-4">
+    {% set cards = tools.values()|list + [{"name": "Telegram Bot", "icon": "🤖", "desc": "ប្រើសេវាកម្មតាម Telegram"}] %}
+    {% for card in cards %}
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card feature-card h-100">
+        <!-- ខ្លឹមសារដែលត្រូវធ្វើឲ្យព្រិល -->
+        <div class="card-body text-center blurred" aria-hidden="true">
+          <div class="icon">{{ card.icon }}</div>
+          <h2 class="h5">{{ card.name }}</h2>
+          <p>{{ card.desc }}</p>
+        </div>
+        <!-- ស្រទាប់សោ -->
+        <div class="lock-overlay">
+          <span class="lock" aria-hidden="true">🔒</span>
+          <strong>{{ card.name }}</strong>
+          <span class="badge-soon">មិនទាន់បើកប្រើ</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
