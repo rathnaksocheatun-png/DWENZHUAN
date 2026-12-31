@@ -27,10 +27,15 @@ def detect_file_type(path):
 
     with source.open("rb") as stream:
         signature = stream.read(8)
-    if signature.startswith(b"%PDF-"):
+    mime_type = magic.from_file(str(source), mime=True)
+    if signature.startswith(b"%PDF-") and mime_type == "application/pdf":
         return "pdf"
 
-    if not is_zipfile(source):
+    if mime_type not in {
+        "application/zip",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    } or not is_zipfile(source):
         raise FileValidationError("ប្រភេទឯកសារមិនត្រឹមត្រូវ។")
 
     try:
