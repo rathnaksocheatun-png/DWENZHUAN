@@ -4,7 +4,7 @@ DWENZHUAN ជា Web Application ប្រើ Flask សម្រាប់បម�
 
 ## ១. មុខងារបម្លែង
 
-- PDF → DOCX: ស្រង់អត្ថបទ តារាង និងរូបភាពទៅ Word តាមរចនាសម្ព័ន្ធដែលអាចកែបាន។
+- PDF → DOCX: ប្រើ Google Cloud Vision AI OCR លើរាល់ទំព័រ ដោយកំណត់ភាសា Khmer (km) និង English (en) រួចបង្កើត Word ដែលអាចកែបាន។
 - DOCX → PDF: LibreOffice headless។
 - PDF → PPTX: អត្ថបទក្លាយជា Text Box ដែលអាចកែបាន និងរូបភាពក្លាយជា Picture Shapes។
 - PPTX → PDF: LibreOffice headless។
@@ -46,7 +46,7 @@ python app.py
 | COOKIE_SECURE | ដាក់ 1 នៅ HTTPS |
 | FLASK_DEBUG | ដាក់ 0 នៅ Production |
 | PORT | Railway កំណត់ដោយស្វ័យប្រវត្តិ |
-| RAILWAY_ENVIRONMENT | Railway កំណត់ដោយស្វ័យប្រវត្តិ ហើយ app ប្រើសម្រាប់ចាប់ផ្ដើម Bot |
+| RAILWAY_ENVIRONMENT | Railway កំណត់ដោយស្វ័យប្រវត្តិ ហើយ app ប្រើសម្រាប់ចាប់ផ្ដើម Bot |\n| VISION_API_KEY | Google Cloud Vision API key សម្រាប់ AI OCR PDF → Word; រក្សាទុកជា Secret នៅ Railway |\n| PDF_OCR_MAX_PAGES | ចំនួនទំព័រអតិបរមាក្នុង PDF មួយ (លំនាំដើម 200) ដើម្បីគ្រប់គ្រងការចំណាយ |
 
 កុំ Commit `.env` ឬផ្ញើ Token, Password, Database URL និង Secret Key ទៅអ្នកដទៃ។
 
