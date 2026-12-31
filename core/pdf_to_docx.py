@@ -1,215 +1,270 @@
-"""បំប្លែង PDF ទៅ Word (.docx) ដោយផ្អែកលើច្បាប់ (rule-based)"""
+"""AI OCR conversion from PDF to editable DOCX using Google Cloud Vision."""
 from __future__ import annotations
 
+import base64
 import io
-import logging
-import re
 from dataclasses import dataclass
+import json
+import logging
+import os
+import re
+import urllib.error
+import urllib.request
 from pathlib import Path
 
-import pdfplumber
 import pymupdf
 from docx import Document
-from docx.document import Document as Docx
-from docx.enum.section import WD_ORIENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
-from docx.shared import Pt
+from docx.shared import Inches, Pt
 
 logger = logging.getLogger(__name__)
 FONT = "Khmer OS Siemreap"
 KHMER = re.compile(r"[\u1780-\u17FF\u19E0-\u19FF]")
-BAD_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+VISION_ENDPOINT = "https://vision.googleapis.com/v1/images:annotate"
+BATCH_SIZE = 4
+DEFAULT_MAX_PAGES = 200
 
 
 class PdfConversionError(Exception):
-    """កំហុសដែលអាចបង្ហាញដល់អ្នកប្រើ"""
+    """កំហុសដែលអាចបង្ហាញដល់អ្នកប្រើ។"""
+
 
 
 @dataclass
 class Item:
-    """ធាតុមួយលើទំព័រ៖ text, table ឬ image"""
+    """Compatibility helper for the existing document-formatting tests."""
     kind: str
     bbox: tuple[float, float, float, float]
     data: object
-    level: int | None = None  # 0=Title, 1-3=Heading, None=body
+    level: int | None = None
     size: float = 11
 
 
 def heading_level(size: float) -> int | None:
-    """កំណត់កម្រិតចំណងជើងតាមទំហំអក្សរ"""
-    size = round(size * 2) / 2  # បង្គត់ 11.98 ទៅ 12
+    """Map a font size to a basic Word heading level."""
     for minimum, level in ((20, 0), (16, 1), (14, 2), (12, 3)):
         if size >= minimum:
             return level
     return None
 
 
-def inside(bbox: tuple, area: tuple) -> bool:
-    """ចំណុចកណ្ដាលស្ថិតក្នុងតំបន់ឬទេ"""
-    x, y = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
-    return area[0] <= x <= area[2] and area[1] <= y <= area[3]
-
-
-def extract_items(page: pymupdf.Page, plumber: pdfplumber.page.Page) -> list[Item]:
-    """ប្រមូល text, tables និង images តាមលំដាប់ពីលើចុះក្រោម"""
-    items: list[Item] = []
-    for table in plumber.find_tables():
-        rows = [[page.get_text("text", clip=c).strip() if c else "" for c in row.cells]
-                for row in table.rows]
-        items.append(Item("table", table.bbox, rows))
-    areas = [i.bbox for i in items]
-
-    flags = pymupdf.TEXTFLAGS_DICT | pymupdf.TEXT_PRESERVE_IMAGES
-    for block in page.get_text("dict", flags=flags)["blocks"]:
-        if block["type"] == 1:  # រូបភាព
-            items.append(Item("image", tuple(block["bbox"]), block["image"]))
-            continue
-        last: Item | None = None
-        for line in block["lines"]:
-            box = tuple(line["bbox"])
-            text = "".join(s["text"] for s in line["spans"]).strip()
-            if not text or any(inside(box, a) for a in areas):
-                last = None
-                continue
-            size = max(s["size"] for s in line["spans"])
-            level = heading_level(size)
-            # បញ្ចូលបន្ទាត់ជាប់គ្នាដែលមានទំហំដូចគ្នា ជាកថាខណ្ឌតែមួយ
-            if last and abs(last.size - size) < 0.5:
-                joint = "" if KHMER.search(text[0]) else " "
-                last.data = f"{last.data}{joint}{text}"
-                last.bbox = (min(last.bbox[0], box[0]), last.bbox[1],
-                             max(last.bbox[2], box[2]), box[3])
-            else:
-                last = Item("text", box, text, level, size)
-                items.append(last)
-    return sorted(items, key=lambda i: (round(i.bbox[1]), i.bbox[0]))
-
-
 def set_font(element) -> None:
-    """កំណត់ font ទាំង Latin និង Khmer (w:cs) លើ run ឬ style"""
+    """Apply the configured Khmer font to a Word run or style."""
     fonts = element.get_or_add_rPr().get_or_add_rFonts()
-    for key in list(fonts.attrib):  # លុប theme font ដែលគ្របលើ
-        if key.endswith("Theme"):
-            del fonts.attrib[key]
-    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-        fonts.set(qn(attr), FONT)
+    for attribute in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        fonts.set(qn(attribute), FONT)
 
 
 def add_text(paragraph, text: str, size: float | None = None) -> None:
-    """បន្ថែមអក្សរចូលកថាខណ្ឌ"""
-    run = paragraph.add_run(BAD_XML.sub("", text))
+    """Add text with Khmer font settings."""
+    run = paragraph.add_run(text)
     run.font.name = FONT
     set_font(run._element)
     if size:
         run.font.size = Pt(size)
-        run._element.rPr.get_or_add_sz()
-        sz_cs = run._element.rPr.makeelement(qn("w:szCs"), {qn("w:val"): str(round(size * 2))})
-        run._element.rPr.sz.addnext(sz_cs)
     if KHMER.search(text):
         run.font.complex_script = True
 
 
-def set_page(section, width: float, height: float, items: list[Item]) -> None:
-    """ទំហំទំព័រពី PDF ហើយប៉ាន់ស្មាន margins ពីទីតាំងខ្លឹមសារ"""
-    section.orientation = WD_ORIENT.LANDSCAPE if width > height else WD_ORIENT.PORTRAIT
-    section.page_width, section.page_height = Pt(width), Pt(height)
-    boxes = [i.bbox for i in items] or [(72, 72, width - 72, height - 72)]
-    clamp = lambda v: Pt(max(18, min(v, 90)))
-    section.left_margin = clamp(min(b[0] for b in boxes))
-    section.top_margin = clamp(min(b[1] for b in boxes))
-    section.right_margin = clamp(width - max(b[2] for b in boxes))
-    section.bottom_margin = clamp(height - max(b[3] for b in boxes))
-
-
-def write_item(doc: Docx, item: Item) -> None:
-    """សរសេរធាតុមួយចូល Word"""
-    section = doc.sections[-1]
-    usable = section.page_width - section.left_margin - section.right_margin
+def write_item(document: Document, item: Item) -> None:
+    """Compatibility helper retained for existing table/image unit tests."""
     if item.kind == "table":
         rows = item.data
-        cols = max((len(r) for r in rows), default=0)
-        if not cols:
+        columns = max((len(row) for row in rows), default=0)
+        if not columns:
             return
-        table = doc.add_table(rows=len(rows), cols=cols)
+        table = document.add_table(rows=len(rows), cols=columns)
         table.style = "Table Grid"
-        for r, row in enumerate(rows):
-            for c, value in enumerate(row):
-                add_text(table.cell(r, c).paragraphs[0], value)
-        return
-
-    if item.kind == "image":
-        paragraph = doc.add_paragraph()
-        width = min(Pt(item.bbox[2] - item.bbox[0]), usable)
-        try:
-            data = item.data
-            if not data.startswith((b"\x89PNG", b"\xff\xd8")):  # ប្ដូរទម្រង់ជា PNG
-                pix = pymupdf.Pixmap(data)
-                if pix.colorspace and pix.colorspace.n > 3:
-                    pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
-                data = pix.tobytes("png")
-            paragraph.add_run().add_picture(io.BytesIO(data), width=width)
-        except Exception:
-            logger.warning("មិនអាចបញ្ចូលរូបភាពមួយ", exc_info=True)
-    elif item.level is None:
-        paragraph = doc.add_paragraph()
-        add_text(paragraph, item.data, item.size)
+        for row_index, row in enumerate(rows):
+            for column_index, value in enumerate(row):
+                add_text(table.cell(row_index, column_index).paragraphs[0], value)
+    elif item.kind == "image":
+        document.add_paragraph().add_run().add_picture(
+            io.BytesIO(item.data), width=Pt(max(1, item.bbox[2] - item.bbox[0]))
+        )
     else:
-        paragraph = doc.add_heading(level=item.level)
-        add_text(paragraph, item.data, item.size)
+        paragraph = document.add_paragraph()
+        add_text(paragraph, str(item.data), item.size)
 
-    # តម្រឹមកណ្ដាល បើគម្លាតសងខាងស្មើគ្នា
-    left = Pt(item.bbox[0]) - section.left_margin
-    right = section.page_width - section.right_margin - Pt(item.bbox[2])
-    if left > Pt(30) and abs(left - right) < Pt(15):
-        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+def _vision_annotate(images: list[bytes], api_key: str) -> list[str]:
+    """Send rendered PDF pages to Google Cloud Vision DOCUMENT_TEXT_DETECTION."""
+    payload = {
+        "requests": [
+            {
+                "image": {"content": base64.b64encode(image).decode("ascii")},
+                "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
+                "imageContext": {"languageHints": ["km", "en"]},
+            }
+            for image in images
+        ]
+    }
+    request = urllib.request.Request(
+        f"{VISION_ENDPOINT}?key={api_key}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        try:
+            detail = error.read().decode("utf-8", errors="replace")[:500]
+        except Exception:
+            detail = ""
+        logger.warning("Google Vision API returned HTTP %s: %s", error.code, detail)
+        if error.code in (401, 403):
+            raise PdfConversionError(
+                "Google Vision API មិនអនុញ្ញាតទេ។ សូមពិនិត្យ VISION_API_KEY និងការបើក Cloud Vision API។"
+            ) from error
+        if error.code == 429:
+            raise PdfConversionError(
+                "Google Vision API លើសកូតាបណ្ដោះអាសន្ន។ សូមព្យាយាមម្ដងទៀតពេលក្រោយ។"
+            ) from error
+        raise PdfConversionError(
+            "Google Vision API មានបញ្ហាបណ្ដោះអាសន្ន។ សូមព្យាយាមម្ដងទៀត។"
+        ) from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        logger.warning("Google Vision API connection failed: %s", error)
+        raise PdfConversionError(
+            "មិនអាចភ្ជាប់ទៅ AI OCR បានទេ។ សូមពិនិត្យការតភ្ជាប់ហើយព្យាយាមម្ដងទៀត។"
+        ) from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise PdfConversionError("AI OCR បានផ្ញើលទ្ធផលមិនត្រឹមត្រូវ។") from error
+
+    responses = result.get("responses", [])
+    if len(responses) != len(images):
+        raise PdfConversionError("AI OCR មិនបានបញ្ជូនលទ្ធផលគ្រប់ទំព័រទេ។")
+
+    texts = []
+    for page_number, item in enumerate(responses, 1):
+        if item.get("error"):
+            message = item["error"].get("message", "Unknown OCR error")
+            logger.warning("OCR page %s failed: %s", page_number, message)
+            raise PdfConversionError(
+                f"AI OCR មិនអាចអានទំព័រទី {page_number} បានទេ។ សូមសាកល្បង PDF ផ្សេង។"
+            )
+        annotation = item.get("fullTextAnnotation") or {}
+        text = annotation.get("text") or ""
+        if not text:
+            annotations = item.get("textAnnotations") or []
+            text = annotations[0].get("description", "") if annotations else ""
+        texts.append(text.strip())
+    return texts
+
+
+def _recognize_pdf_pages(pdf: pymupdf.Document, api_key: str) -> list[str]:
+    """Render every page and OCR it in small batches to bound request size."""
+    max_pages = int(os.getenv("PDF_OCR_MAX_PAGES", DEFAULT_MAX_PAGES))
+    if pdf.page_count > max_pages:
+        raise PdfConversionError(
+            f"PDF មាន {pdf.page_count} ទំព័រ។ កំណត់អតិបរមាបច្ចុប្បន្នគឺ {max_pages} ទំព័រ ដើម្បីគ្រប់គ្រងថ្លៃ API។"
+        )
+
+    results: list[str] = []
+    for start in range(0, pdf.page_count, BATCH_SIZE):
+        images = []
+        for page_index in range(start, min(start + BATCH_SIZE, pdf.page_count)):
+            page = pdf.load_page(page_index)
+            pixmap = page.get_pixmap(
+                matrix=pymupdf.Matrix(2, 2),
+                colorspace=pymupdf.csRGB,
+                alpha=False,
+            )
+            images.append(pixmap.tobytes("jpeg", jpg_quality=85))
+        results.extend(_vision_annotate(images, api_key))
+    return results
+
+
+def _apply_khmer_font(document: Document) -> None:
+    """Set a Khmer-capable font on document styles."""
+    for style_name in ("Normal", "Title", "Heading 1", "Heading 2", "Heading 3"):
+        style = document.styles[style_name]
+        style.font.name = FONT
+        fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
+        for attribute in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+            fonts.set(qn(attribute), FONT)
+
+
+def _add_page_text(document: Document, page_text: str) -> None:
+    """Write OCR text without asking a generative model to invent or rewrite content."""
+    cleaned = page_text.replace("\r\n", "\n").replace("\r", "\n")
+    blocks = re.split(r"\n\s*\n", cleaned)
+    for block in blocks:
+        lines = [line.strip() for line in block.split("\n") if line.strip()]
+        if not lines:
+            continue
+        paragraph = document.add_paragraph()
+        paragraph.paragraph_format.space_after = Pt(4)
+        for index, line in enumerate(lines):
+            run = paragraph.add_run(line)
+            run.font.name = FONT
+            fonts = run._element.get_or_add_rPr().get_or_add_rFonts()
+            for attribute in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                fonts.set(qn(attribute), FONT)
+            run.font.size = Pt(10)
+            if KHMER.search(line):
+                run.font.complex_script = True
+            if index < len(lines) - 1:
+                run.add_break()
 
 
 def convert(pdf_path: str, output_dir: str) -> str:
-    """បំប្លែង PDF ជា DOCX។
+    """Convert every PDF page with AI OCR and create an editable Word document.
 
-    Args:
-        pdf_path: ទីតាំងឯកសារ PDF
-        output_dir: ថតសម្រាប់រក្សាទុកលទ្ធផល
-    Returns:
-        ទីតាំងឯកសារ .docx
-    Raises:
-        PdfConversionError: ឯកសារមិនត្រឹមត្រូវ ជាប់ password ឬបំប្លែងបរាជ័យ
+    Google Cloud Vision supports Khmer and English OCR. The API key is read only
+    from VISION_API_KEY; it is never stored in source files or document metadata.
     """
     source = Path(pdf_path)
     if not source.is_file() or source.suffix.lower() != ".pdf":
         raise PdfConversionError("រកមិនឃើញឯកសារ PDF។")
+
+    api_key = os.getenv("VISION_API_KEY", "").strip()
+    if not api_key:
+        raise PdfConversionError(
+            "មុខងារ AI PDF → Word មិនទាន់កំណត់ API Key ទេ។ សូមឱ្យ Admin កំណត់ VISION_API_KEY នៅ Railway Variables។"
+        )
+
     try:
         with pymupdf.open(source) as pdf:
             if pdf.needs_pass:
                 raise PdfConversionError("PDF ជាប់ពាក្យសម្ងាត់។")
             if not pdf.is_pdf or pdf.page_count == 0:
                 raise PdfConversionError("ឯកសារមិនមែនជា PDF ត្រឹមត្រូវ។")
-            doc = Document()
-            for name in ("Normal", "Title", "Heading 1", "Heading 2", "Heading 3"):
-                set_font(doc.styles[name].element)
-            with pdfplumber.open(source) as plumber:
-                size = None
-                for number, page in enumerate(pdf):
-                    page.remove_rotation()  # ឲ្យ coordinates ត្រូវគ្នា
-                    items = extract_items(page, plumber.pages[number])
-                    new_size = (round(page.rect.width), round(page.rect.height))
-                    if number and new_size != size:
-                        doc.add_section()
-                    elif number:
-                        doc.add_page_break()
-                    if new_size != size:
-                        set_page(doc.sections[-1], *new_size, items)
-                        size = new_size
-                    for item in items:
-                        write_item(doc, item)
+
+            page_texts = _recognize_pdf_pages(pdf, api_key)
+            if not any(text.strip() for text in page_texts):
+                raise PdfConversionError(
+                    "AI OCR មិនអាចស្គាល់អត្ថបទក្នុង PDF នេះបានទេ។ សូមសាកល្បងឯកសារដែលច្បាស់ជាងនេះ។"
+                )
+
+            document = Document()
+            _apply_khmer_font(document)
+            section = document.sections[0]
+            first_page = pdf.load_page(0)
+            width, height = first_page.rect.width, first_page.rect.height
+            section.page_width = Pt(width)
+            section.page_height = Pt(height)
+            section.left_margin = Inches(0.55)
+            section.right_margin = Inches(0.55)
+            section.top_margin = Inches(0.5)
+            section.bottom_margin = Inches(0.5)
+
+            for index, page_text in enumerate(page_texts):
+                if index:
+                    document.add_page_break()
+                _add_page_text(document, page_text)
+
             target_dir = Path(output_dir)
             target_dir.mkdir(parents=True, exist_ok=True)
             target = target_dir / f"{source.stem}.docx"
-            doc.save(target)
+            document.save(target)
             return str(target)
     except PdfConversionError:
         raise
     except Exception as error:
-        logger.exception("បំប្លែងបរាជ័យ៖ %s", source.name)
-        raise PdfConversionError("បំប្លែង PDF មិនបានសម្រេច។") from error
+        logger.exception("AI PDF to DOCX conversion failed: %s", source.name)
+        raise PdfConversionError(
+            "AI មិនអាចបម្លែង PDF ទៅ Word បានទេ។ សូមពិនិត្យឯកសារ ឬព្យាយាមម្ដងទៀត។"
+        ) from error
