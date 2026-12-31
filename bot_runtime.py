@@ -234,20 +234,31 @@ async def review_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def _run_bot(flask_app, token):
-    try:
+    # Railway may briefly fail to establish an outbound TLS connection to
+    # api.telegram.org during startup. Keep retrying instead of letting the
+    # daemon thread exit permanently after the first bootstrap failure.
+    while True:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        application = Application.builder().token(token).build()
-        application.bot_data["flask_app"] = flask_app
-        application.add_handler(CommandHandler("start", start_command))
-        application.add_handler(CommandHandler("help", help_command))
-        application.add_handler(CommandHandler("status", status_command))
-        application.add_handler(MessageHandler(filters.PHOTO, receipt_photo))
-        application.add_handler(CallbackQueryHandler(review_payment, pattern=r"^pay:(approve|reject):"))
-        logger.info("DWENZHUAN Telegram Bot polling is starting.")
-        application.run_polling(stop_signals=None)
-    except Exception:
-        logger.exception("DWENZHUAN Telegram Bot stopped unexpectedly.")
+        try:
+            application = Application.builder().token(token).build()
+            application.bot_data["flask_app"] = flask_app
+            application.add_handler(CommandHandler("start", start_command))
+            application.add_handler(CommandHandler("help", help_command))
+            application.add_handler(CommandHandler("status", status_command))
+            application.add_handler(MessageHandler(filters.PHOTO, receipt_photo))
+            application.add_handler(CallbackQueryHandler(review_payment, pattern=r"^pay:(approve|reject):"))
+            logger.info("DWENZHUAN Telegram Bot polling is starting.")
+            # -1 means retry bootstrap/network failures indefinitely.
+            application.run_polling(stop_signals=None, bootstrap_retries=-1)
+        except Exception:
+            logger.exception("DWENZHUAN Telegram Bot stopped unexpectedly; retrying in 15 seconds.")
+        finally:
+            if not loop.is_closed():
+                loop.close()
+            asyncio.set_event_loop(None)
+        import time
+        time.sleep(15)
 
 
 def start_bot(flask_app):
