@@ -73,19 +73,20 @@ class Conversion(db.Model):
 def migrate_schema():
     """បន្ថែម column ថ្មីដោយមិនលុបទិន្នន័យចាស់។"""
     inspector = inspect(db.engine)
+    timestamp_type = "TIMESTAMP" if db.engine.dialect.name == "postgresql" else "DATETIME"
     additions = {
         "payments": {
             "bank_account_name": "VARCHAR(100)",
             "ocr_text": "TEXT",
             "ocr_confidence": "FLOAT",
-            "verified_at": "DATETIME",
-            "expires_at": "DATETIME",
+            "verified_at": timestamp_type,
+            "expires_at": timestamp_type,
             "notes": "TEXT",
         },
         "sessions": {
             "package": "VARCHAR(50)",
-            "unlocked_at": "DATETIME",
-            "last_check": "DATETIME",
+            "unlocked_at": timestamp_type,
+            "last_check": timestamp_type,
         },
     }
     tables = set(inspector.get_table_names())
