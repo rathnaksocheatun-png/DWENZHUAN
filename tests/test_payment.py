@@ -12,7 +12,7 @@ def test_order_creation(test_app):
         from extensions import db
         db.session.add(user)
         db.session.commit()
-        order = create_order(user.id, "starter", Decimal("0.24"), 30)
+        order = create_order(user.id, "starter", Decimal("0.24"), 30, "Test Bank")
         saved = Payment.query.filter_by(order_id=order.order_id).one()
         assert saved.status == "pending"
         assert saved.amount == Decimal("0.24")
