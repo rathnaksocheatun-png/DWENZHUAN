@@ -52,3 +52,16 @@ def test_wrong_extension_is_rejected(tmp_path):
     source.write_bytes(b"not a pdf")
     with pytest.raises(ConversionError):
         convert(str(source), str(tmp_path / "out"))
+
+def test_pdf_image_becomes_picture_shape(tmp_path, tiny_png):
+    """រូបភាព PDF ត្រូវរក្សាជា Picture Shape នៅក្នុង PowerPoint។"""
+    source = tmp_path / "image.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_image(fitz.Rect(72, 72, 180, 180), stream=tiny_png)
+    doc.save(source)
+    doc.close()
+
+    result = convert(str(source), str(tmp_path / "out"))
+    deck = Presentation(result)
+    assert any(shape.shape_type == 13 for shape in deck.slides[0].shapes)
