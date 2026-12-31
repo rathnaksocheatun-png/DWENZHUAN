@@ -142,10 +142,16 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     admin_chat_id = os.getenv("ADMIN_CHAT_ID", "").strip()
     if not admin_chat_id:
+        with flask_app.app_context():
+            pending = Payment.query.filter_by(order_id=order_id, status="pending").first()
+            if pending and pending.receipt_file_id == photo.file_id:
+                pending.receipt_file_id = None
+                db.session.commit()
+            db.session.remove()
         await update.effective_message.reply_text(
-            "បានទទួលរូបបង្កាន់ដៃហើយ ប៉ុន្តែប្រព័ន្ធមិនទាន់កំណត់ Admin Chat ទេ។ សូមរង់ចាំការពិនិត្យ។"
+            "ប្រព័ន្ធមិនទាន់កំណត់ Admin Chat ទេ។ សូមទាក់ទង Admin ហើយផ្ញើបង្កាន់ដៃម្ដងទៀតក្រោយកំណត់រួច។"
         )
-        logger.warning("ADMIN_CHAT_ID is not configured; receipt %s awaits manual review.", order_id)
+        logger.warning("ADMIN_CHAT_ID is not configured; receipt %s was not queued.", order_id)
         return
 
     keyboard = InlineKeyboardMarkup([[
