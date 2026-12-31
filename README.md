@@ -95,6 +95,11 @@ Tests ដែល SKIPPED ព្រោះ module មិនទាន់មាន �
 
 រូប KHQR ពិតមិនត្រូវបានបង្កើតជារូបក្លែងក្លាយទេ។ ដាក់រូប Merchant KHQR ដែលបានបញ្ជាក់ក្នុង `static/images/khqr.png`។ បើមិនទាន់មាន រូបភាពនឹងបង្ហាញសារជំនួស។
 
-## ១០. OCR
+## ១០. AI OCR សម្រាប់ PDF → Word
 
-Chakkhu OCR មិនទាន់បានភ្ជាប់ក្នុង Production Runtime។ វាជា model ស្គាល់អក្សរតាម text-line images; ការប្រើជាមួយរូបបង្កាន់ដៃទាំងមូលត្រូវការបន្ថែម line detection និងការសាកល្បង។ រហូតដល់មានការផ្ទៀងផ្ទាត់ពីធនាគារ ការអនុម័តត្រូវធ្វើដោយ Admin។
+- រាល់ទំព័រនៃ PDF ត្រូវ render ជារូបភាព ហើយផ្ញើទៅ Google Cloud Vision `DOCUMENT_TEXT_DETECTION` ដោយ language hints `km` និង `en`។
+- API key ត្រូវដាក់ជា `VISION_API_KEY` នៅ Railway Variables ឬ `.env` ក្នុង local development; កុំ Commit key ទៅ GitHub។
+- កំណត់អតិបរមាលំនាំដើម 200 ទំព័រក្នុងឯកសារមួយ (`PDF_OCR_MAX_PAGES`) ដើម្បីគ្រប់គ្រងថ្លៃ។
+- Google Cloud Vision បង្ហាញ 1,000 units ដំបូងក្នុងមួយខែឥតគិតថ្លៃសម្រាប់ OCR; បន្ទាប់មកតម្លៃ Document Text Detection បច្ចុប្បន្នគឺ $1.50 ក្នុង 1,000 units។ PDF គិតមួយទំព័រជា 1 unit។ សូមពិនិត្យតម្លៃបច្ចុប្បន្នមុនប្រើប្រាស់ពិត។
+- OCR ជួយស្គាល់អក្សរខ្មែរ ប៉ុន្តែមិនធានាថា 100% ត្រឹមត្រូវ ឬរក្សាទម្រង់ PDF ទាំងអស់ទេ។ តារាង/columns និង layout ស្មុគស្មាញត្រូវពិនិត្យក្នុង Editor មុន Export។
+- API OCR មិនប្រើ AI ដើម្បីសរសេរឡើងវិញ ឬបង្កើតព័ត៌មានថ្មីទេ; វាប្រើអត្ថបទ OCR ដែលបានទទួលដើម្បីកាត់បន្ថយការបំភាន់។
