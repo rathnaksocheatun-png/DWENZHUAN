@@ -1,4 +1,5 @@
 """Telegram Bot runtime សម្រាប់ DWENZHUAN (Polling)"""
+import asyncio
 import logging
 import os
 import threading
@@ -110,6 +111,9 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 def _run_bot(flask_app, token):
     """ដំណើរការ Telegram long polling នៅក្នុង thread ដាច់ដោយឡែក"""
     try:
+        # បង្កើត Event Loop ផ្ទាល់ខ្លួន ព្រោះ Bot រត់ក្នុង thread មួយផ្សេងពី Gunicorn។
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
         application = Application.builder().token(token).build()
         application.bot_data["flask_app"] = flask_app
         application.add_handler(CommandHandler("start", start_command))
