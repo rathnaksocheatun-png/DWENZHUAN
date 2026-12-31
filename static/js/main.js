@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!modalEl) return;
 
   // បង្កើត Instance របស់ Bootstrap Modal
+  if (typeof bootstrap === 'undefined') return;
   const paymentModal = new bootstrap.Modal(modalEl);
 
   // ធាតុ DOM សំខាន់ៗ
@@ -169,7 +170,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('/api/create-order', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''
         },
         body: JSON.stringify({
           bank_account_name: accountName,
