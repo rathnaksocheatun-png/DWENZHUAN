@@ -17,8 +17,10 @@
 | GET | /tool/ppt | ត្រូវការ | ទំព័រ PowerPoint |
 | POST | /api/create-order | ត្រូវការ | បង្កើត Payment Order |
 | POST | /convert/pdf-to-docx | ត្រូវការ + Unlock | Upload PDF និងទាញ DOCX |
+| POST | /convert/docx-to-pdf | ត្រូវការ + Unlock | Upload DOCX និងទាញ PDF |
+| POST | /convert/pptx-to-pdf | ត្រូវការ + Unlock | Upload PPTX និងទាញ PDF |
 
-Routes DOCX → PDF, PDF → PPTX និង PPTX → PDF មិនទាន់មានក្នុង source code សកម្ម។
+Route DOCX → PDF និង PPTX → PDF ត្រូវបានបន្ថែមក្នុង source code សកម្ម។ PDF → PPTX នៅមិនទាន់មាន converter ដែលអាចកែសម្រួលស្លាយបាន។
 
 ## ២. POST /api/create-order
 
@@ -80,7 +82,7 @@ Payment flow៖ Website បង្កើត Payment pending → Telegram link ភ
 - 422: PDF មិនត្រឹមត្រូវ ឬបម្លែងបរាជ័យ។
 - កត់ Conversion history ជា done ឬ failed។
 
-## ៤. Healthcheck
+## ៥. Healthcheck
 
 GET /health ត្រឡប់ HTTP 200 និង JSON៖
 
@@ -88,5 +90,20 @@ GET /health ត្រឡប់ HTTP 200 និង JSON៖
 {"status":"ok","app":"DWENZHUAN"}
 ```
 
-## ៥. ចំណាំ Client
+## ៦. ចំណាំ Client
 កុំទុកចិត្ត amount/duration ពី Browser។ កុំបង្ហាញការទូទាត់ជោគជ័យមុន Admin អនុម័ត។ Endpoint create-order មិនមាន KHQR payload ពិតក្នុងកំណែបច្ចុប្បន្ន។
+
+
+## ៤. POST /convert/docx-to-pdf និង /convert/pptx-to-pdf
+
+- ត្រូវ Login និង Unlock ដូច PDF → DOCX។
+- multipart/form-data field ឈ្មោះ `file`។
+- DOCX route ទទួលតែ `.docx`; PPTX route ទទួលតែ `.pptx`។
+- កំណត់ទំហំ Upload សរុប 25 MiB ដូច Flask app។
+- ប្រើ LibreOffice headless ដែលមានក្នុង Docker image; timeout 300 វិនាទី។
+- Success: PDF file attachment។
+- 400: មិនមាន file ឬ extension មិនត្រឹមត្រូវ។
+- 403: គណនីកំពុងចាក់សោ។
+- 413: file ធំពេក។
+- 422: LibreOffice មិនមាន ឬឯកសារបម្លែងបរាជ័យ។
+- កត់ Conversion history ជា done ឬ failed។
