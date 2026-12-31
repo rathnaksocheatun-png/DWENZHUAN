@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}ចូលគណនី | DWENZHUAN{% endblock %}
+{% block content %}
+<div class="container py-5 form-box">
+  <h1 class="h3 text-center">ចូលគណនី</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="username">ឈ្មោះអ្នកប្រើ</label>
+    <input class="form-control mb-3" id="username" name="username" autocomplete="username" required>
+    <label class="form-label" for="password">ពាក្យសម្ងាត់</label>
+    <input class="form-control mb-3" id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn btn-accent w-100">ចូលគណនី</button>
+  </form>
+  <p class="text-center mt-3"><a href="{{ url_for('auth.register') }}">មិនទាន់មានគណនី? បង្កើតថ្មី</a></p>
+</div>
+{% endblock %}

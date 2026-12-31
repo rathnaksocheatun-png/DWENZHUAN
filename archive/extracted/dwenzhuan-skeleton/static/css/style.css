@@ -1,0 +1,35 @@
+/* ពណ៌ចម្បង */
+:root { --blue: #1E40AF; --amber: #F59E0B; }
+
+body { font-family: "Khmer OS Siemreap", "Siemreap", sans-serif; line-height: 1.8; }
+.bg-brand { background: var(--blue); }
+
+/* ប៊ូតុង */
+.btn-accent { background: var(--amber); color: #111827; border: 0; }
+.btn-accent:hover, .btn-accent:focus-visible { background: #d97706; color: #111827; }
+
+/* Hero */
+.hero { padding: 4rem 0; background: #eff6ff; border-bottom: 6px solid var(--amber); }
+.hero h1 { color: var(--blue); line-height: 1.7; font-size: clamp(1.5rem, 4vw, 2.5rem); }
+
+/* កាត */
+.feature-card { position: relative; overflow: hidden; min-height: 220px; border-color: var(--blue); }
+.icon { font-size: 3rem; }
+
+/* ឥទ្ធិពលព្រិល */
+.blurred { filter: blur(5px); user-select: none; pointer-events: none; }
+
+/* ស្រទាប់សោ */
+.lock-overlay {
+  position: absolute; inset: 0; padding: 1rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+  text-align: center; background: rgba(255, 255, 255, .55); color: var(--blue);
+}
+.lock { font-size: 2.5rem; }
+.badge-soon { background: var(--amber); color: #111827; padding: 0 .75rem; border-radius: 99px; font-size: .85rem; }
+
+/* ទូរស័ព្ទ */
+@media (max-width: 576px) {
+  .hero { padding: 2.5rem 0; }
+  .feature-card { min-height: 190px; }
+}

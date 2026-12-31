@@ -1,0 +1,5 @@
+torch
+pillow
+safetensors
+huggingface_hub
+rapidfuzz
