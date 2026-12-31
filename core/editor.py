@@ -5,7 +5,10 @@ import tempfile
 
 import pymupdf
 from docx import Document
+from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
 from pptx import Presentation
+from pptx.oxml.xmlchemy import OxmlElement as PptxOxmlElement
 
 
 def extract_text(path: str, kind: str) -> str:
@@ -38,7 +41,17 @@ def export_text(content: str, kind: str, destination: str) -> str:
     if kind == "docx":
         doc = Document()
         for line in content.splitlines():
-            doc.add_paragraph(line)
+            paragraph = doc.add_paragraph()
+            run = paragraph.add_run(line)
+            run.font.name = "Khmer OS Siemreap"
+            rpr = run._element.get_or_add_rPr()
+            fonts = rpr.rFonts
+            if fonts is None:
+                fonts = OxmlElement("w:rFonts")
+                rpr.insert(0, fonts)
+            for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                fonts.set(qn(attr), "Khmer OS Siemreap")
+            run.font.complex_script = True
         doc.save(target)
     elif kind == "pptx":
         prs = Presentation()
@@ -51,14 +64,32 @@ def export_text(content: str, kind: str, destination: str) -> str:
             frame.word_wrap = True
             for i, line in enumerate(lines[offset:offset+12]):
                 p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
-                p.text = line
+                run = p.add_run()
+                run.text = line
+                run.font.name = "Khmer OS Siemreap"
+                rpr = run._r.get_or_add_rPr()
+                cs = rpr.find(qn("a:cs"))
+                if cs is None:
+                    cs = PptxOxmlElement("a:cs")
+                    rpr.append(cs)
+                cs.set("typeface", "Khmer OS Siemreap")
         prs.save(target)
     elif kind == "pdf":
         with tempfile.TemporaryDirectory(prefix="dwenzhuan-export-") as tmp:
             docx = Path(tmp) / "edited.docx"
             doc = Document()
             for line in content.splitlines():
-                doc.add_paragraph(line)
+                paragraph = doc.add_paragraph()
+                run = paragraph.add_run(line)
+                run.font.name = "Khmer OS Siemreap"
+                rpr = run._element.get_or_add_rPr()
+                fonts = rpr.rFonts
+                if fonts is None:
+                    fonts = OxmlElement("w:rFonts")
+                    rpr.insert(0, fonts)
+                for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                    fonts.set(qn(attr), "Khmer OS Siemreap")
+                run.font.complex_script = True
             doc.save(docx)
             result = subprocess.run(
                 ["libreoffice", "-env:UserInstallation=file://" + tmp + "/lo-profile",
