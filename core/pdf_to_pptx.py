@@ -59,7 +59,7 @@ def _add_text_span(slide, span: dict, page_width: float, page_height: float,
     run = paragraph.add_run()
     run.text = text
     run.font.name = "Khmer OS Siemreap" if _has_khmer(text) else "Arial"
-    run.font.size = Pt(max(1, span.get("size", 10) * scale))
+    run.font.size = Pt(max(1, span.get("size", 10) * scale * 72))
     flags = span.get("flags", 0)
     run.font.bold = bool(flags & 16)
     run.font.italic = bool(flags & 2)
