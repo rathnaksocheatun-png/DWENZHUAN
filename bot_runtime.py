@@ -31,6 +31,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     telegram_user = update.effective_user
     flask_app = context.application.bot_data["flask_app"]
     args = context.args or []
+    selected_order_id = None
     if args and args[0].startswith("order_"):
         order_id = args[0][6:]
         with flask_app.app_context():
@@ -47,12 +48,16 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 else:
                     order.telegram_id = telegram_user.id
                     db.session.commit()
+                    selected_order_id = order.order_id
                     message = (
                         f"បានភ្ជាប់ Order #{order.order_id} ជាមួយ Telegram របស់អ្នក។\n"
                         f"កញ្ចប់៖ {order.package} | តម្លៃ៖ ${order.amount}\n"
+                        f"ឈ្មោះគណនីដែលបានបញ្ចូល៖ {order.bank_account_name or 'មិនបានបញ្ចូល'}\n"
                         "សូមស្កេន KHQR នៅលើ Website ហើយផ្ញើរូបបង្កាន់ដៃនៅក្នុង Chat នេះ។"
                     )
             db.session.remove()
+        if selected_order_id:
+            context.user_data["order_id"] = selected_order_id
         await update.effective_message.reply_text(message)
         return
 
@@ -108,12 +113,17 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     with flask_app.app_context():
-        order = (Payment.query.filter_by(telegram_id=telegram_id, status="pending")
-                 .order_by(Payment.created_at.desc()).first())
+        selected_order_id = context.user_data.get("order_id")
+        pending_query = Payment.query.filter_by(telegram_id=telegram_id, status="pending")
+        if selected_order_id:
+            order = pending_query.filter_by(order_id=selected_order_id).first()
+        else:
+            pending_orders = pending_query.order_by(Payment.created_at.desc()).limit(2).all()
+            order = pending_orders[0] if len(pending_orders) == 1 else None
         if not order:
             db.session.remove()
             await update.effective_message.reply_text(
-                "មិនមាន Order កំពុងរង់ចាំសម្រាប់គណនីនេះទេ។ សូមបើកតំណ Order ពី Website ជាមុន។"
+                "មិនអាចជ្រើស Order បានទេ។ សូមបើកតំណ Telegram របស់ Order ដែលអ្នកចង់ផ្ញើបង្កាន់ដៃម្ដងទៀត។"
             )
             return
         if order.receipt_file_id:
@@ -126,22 +136,31 @@ async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         order_id = order.order_id
         amount = str(order.amount)
         package = order.package
+        bank_account_name = order.bank_account_name or "មិនបានបញ្ចូល"
         db.session.commit()
         db.session.remove()
 
     admin_chat_id = os.getenv("ADMIN_CHAT_ID", "").strip()
     if not admin_chat_id:
+        with flask_app.app_context():
+            pending = Payment.query.filter_by(order_id=order_id, status="pending").first()
+            if pending and pending.receipt_file_id == photo.file_id:
+                pending.receipt_file_id = None
+                db.session.commit()
+            db.session.remove()
         await update.effective_message.reply_text(
-            "បានទទួលរូបបង្កាន់ដៃហើយ ប៉ុន្តែប្រព័ន្ធមិនទាន់កំណត់ Admin Chat ទេ។ សូមរង់ចាំការពិនិត្យ។"
+            "ប្រព័ន្ធមិនទាន់កំណត់ Admin Chat ទេ។ សូមទាក់ទង Admin ហើយផ្ញើបង្កាន់ដៃម្ដងទៀតក្រោយកំណត់រួច។"
         )
-        logger.warning("ADMIN_CHAT_ID is not configured; receipt %s awaits manual review.", order_id)
+        logger.warning("ADMIN_CHAT_ID is not configured; receipt %s was not queued.", order_id)
         return
 
     keyboard = InlineKeyboardMarkup([[
         InlineKeyboardButton("អនុម័ត", callback_data=f"pay:approve:{order_id}"),
         InlineKeyboardButton("បដិសេធ", callback_data=f"pay:reject:{order_id}"),
     ]])
-    caption = f"DWENZHUAN Payment Review\nOrder: {order_id}\nPackage: {package}\nAmount: ${amount}\nTelegram ID: {telegram_id}"
+    caption = (f"ការពិនិត្យការទូទាត់ DWENZHUAN\nលេខ Order៖ {order_id}\n"
+               f"កញ្ចប់៖ {package}\nចំនួនទឹកប្រាក់៖ ${amount}\n"
+               f"ឈ្មោះគណនី៖ {bank_account_name}\nTelegram ID៖ {telegram_id}")
     try:
         await context.bot.send_photo(
             chat_id=admin_chat_id, photo=photo.file_id, caption=caption, reply_markup=keyboard

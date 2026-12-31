@@ -40,7 +40,7 @@ def _add_text_span(slide, span: dict, page_width: float, page_height: float,
     left = offset_x + x0 * scale
     top = offset_y + y0 * scale
     width = max((x1 - x0) * scale, 0.04)
-    height = max((y1 - y0) * scale, (span.get("size", 10) * scale * 1.5) / 72, 0.08)
+    height = max((y1 - y0) * scale, span.get("size", 10) * scale * 1.5, 0.08)
     # កុំឱ្យ textbox ចេញក្រៅ slide ទោះ PDF មាន coordinates មិនធម្មតាក៏ដោយ។
     left = min(max(left, 0), max(slide_width - 0.04, 0))
     top = min(max(top, 0), max(slide_height - 0.04, 0))
@@ -64,9 +64,9 @@ def _add_text_span(slide, span: dict, page_width: float, page_height: float,
     run.font.bold = bool(flags & 16)
     run.font.italic = bool(flags & 2)
     run.font.color.rgb = _rgb(span.get("color", 0))
-    # ដាក់ឈ្មោះ font ខ្មែរ សម្រាប់ complex-script rendering ក្នុង PowerPoint។
+    # កំណត់ font សម្រាប់ Khmer complex-script ដាច់ដោយឡែកពី Latin។
     if _has_khmer(text):
-        run._r.get_or_add_rPr().set("kumimoji", "0")
+        run._r.get_or_add_rPr().get_or_add_cs().typeface = "Khmer OS Siemreap"
 
 
 def _add_image(slide, block: dict, offset_x: float, offset_y: float,

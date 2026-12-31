@@ -1,32 +1,32 @@
 {% extends "base.html" %}
 {% block content %}
-<!-- ផ្នែក Hero -->
+<!-- ផ្នែកណែនាំ -->
 <section class="hero text-center">
   <div class="container">
-    <h1>ធ្វើឯកសារការិយាល័យបានលឿន និងងាយស្រួល</h1>
-    <p>Word, Excel និង PowerPoint នៅកន្លែងតែមួយ</p>
+    <h1>បម្លែងឯកសារបានលឿន និងងាយស្រួល</h1>
+    <p>បម្លែង PDF, Word និង PowerPoint នៅកន្លែងតែមួយ</p>
     <a href="#features" class="btn btn-accent btn-lg">មើលឧបករណ៍</a>
   </div>
 </section>
 
-<!-- កាតមុខងារទាំង ៤ -->
+<!-- ឧបករណ៍បម្លែងទាំងបួន -->
 <section id="features" class="container py-5">
   <div class="row g-4">
-    {% set cards = tools.values()|list + [{"name": "Telegram Bot", "icon": "🤖", "desc": "ប្រើសេវាកម្មតាម Telegram"}] %}
-    {% for card in cards %}
+    {% set icons = {"pdf-to-docx": "📄", "docx-to-pdf": "📝", "pdf-to-pptx": "📽️", "pptx-to-pdf": "📑"} %}
+    {% for key, tool in conversions.items() %}
     <div class="col-12 col-sm-6 col-lg-3">
-      <div class="card feature-card h-100">
-        <!-- ខ្លឹមសារដែលត្រូវធ្វើឲ្យព្រិល -->
-        <div class="card-body text-center blurred" aria-hidden="true">
-          <div class="icon">{{ card.icon }}</div>
-          <h2 class="h5">{{ card.name }}</h2>
-          <p>{{ card.desc }}</p>
-        </div>
-        <!-- ស្រទាប់សោ -->
-        <div class="lock-overlay">
-          <span class="lock" aria-hidden="true">🔒</span>
-          <strong>{{ card.name }}</strong>
-          <span class="badge-soon">មិនទាន់បើកប្រើ</span>
+      <div class="card feature-card h-100 shadow-sm">
+        <div class="card-body text-center d-flex flex-column align-items-center justify-content-center">
+          <div class="display-4 mb-3" aria-hidden="true">{{ icons[key] }}</div>
+          <h2 class="h5">{{ tool.name }}</h2>
+          <p class="text-muted small">ឯកសារ .{{ tool.input_type }} ទៅ .{{ tool.output_type }}</p>
+          {% if not authenticated %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('auth.login') }}">ចូលគណនីដើម្បីប្រើ</a>
+          {% elif not unlocked %}
+            <button type="button" class="btn btn-outline-primary lock-item mt-auto" data-lock="true">🔒 ដោះសោដើម្បីប្រើ</button>
+          {% else %}
+            <a class="btn btn-accent mt-auto" href="{{ url_for('conversion_tool', key=key) }}">បើកឧបករណ៍</a>
+          {% endif %}
         </div>
       </div>
     </div>

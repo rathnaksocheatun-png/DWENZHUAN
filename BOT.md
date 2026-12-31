@@ -1,49 +1,53 @@
 # Telegram Bot Documentation
 
-## ១. Runtime និង Configuration
-Runtime ដែល app.py ប្រើគឺ bot_runtime.py។ វាចាប់ផ្ដើមពេល RAILWAY_ENVIRONMENT មានតម្លៃ។ Library គឺ python-telegram-bot v20+។
+## ១. Runtime និង Environment
 
-| Variable | អត្ថន័យ |
+កម្មវិធីចាប់ផ្ដើម `bot_runtime.py` ក្នុង Thread មួយនៅពេល Flask ចាប់ផ្ដើមលើ Railway។ កុំបើក Bot polling ដាច់ដោយឡែកទៀត។
+
+| Variable | មុខងារ |
 |---|---|
-| BOT_TOKEN | Token សម្ងាត់ពី @BotFather |
-| ADMIN_CHAT_ID | Chat ID ដែល Bot ផ្ញើរូបបង្កាន់ដៃ និងប៊ូតុង Review ទៅ |
-| ADMIN_IDS | Telegram User ID របស់ Admin ដែលអាច Approve/Reject; ច្រើន ID បំបែកដោយ comma |
-| TELEGRAM_BOT_USERNAME | Username ដែល Website ប្រើបង្កើត Telegram deep link |
-
-bot.py និង Procfile worker ជា legacy implementation ដែល callback format ខុសពី bot_runtime.py។ កុំដំណើរការ pollers ទាំងពីរជាមួយ token តែមួយ។
+| BOT_TOKEN | Token សម្ងាត់របស់ Bot |
+| ADMIN_CHAT_ID | Chat ID ដែល Bot ផ្ញើរូបបង្កាន់ដៃទៅ |
+| ADMIN_IDS | Telegram User ID របស់ Admin ដែលអាចចុចអនុម័ត/បដិសេធ |
+| TELEGRAM_BOT_USERNAME | Username របស់ Bot ដោយគ្មាន @ |
 
 ## ២. Commands
 
 | Command | មុខងារ |
 |---|---|
-| /start | សារស្វាគមន៍ និងបង្ហាញជំនួយ |
-| /start order_<order_id> | ភ្ជាប់ Pending Order ទៅ Telegram User |
-| /help | របៀបប្រើ Bot |
-| /status | ពិនិត្យគណនីដែលបានភ្ជាប់ និង Unlock |
+| /start | សារស្វាគមន៍ |
+| /start order_<order_id> | ភ្ជាប់ Order ទៅ Telegram |
+| /help | ជំនួយ |
+| /status | ពិនិត្យស្ថានភាពសោ |
 
-## ៣. User flow
-1. Login នៅ Website។
-2. បង្កើត Order តាម POST /api/create-order។
-3. បើក Telegram link ដែលមាន payload order_<order_id>។
-4. ចុច Start ដើម្បីភ្ជាប់ Order។
-5. ផ្ញើរូបបង្កាន់ដៃក្នុង Private Chat។
-6. Bot រក Pending Order ចុងក្រោយដែលភ្ជាប់ Telegram ID រួចបញ្ជូនរូបទៅ Admin Chat។
+## ៣. Flow
 
-## ៤. Admin review
-- Approve callback: pay:approve:<order_id>
-- Reject callback: pay:reject:<order_id>
-- Bot ពិនិត្យ User ID ក្នុង Admin allow-list មុនដំណើរការ។
-- Approve ហៅ approve_order(payment_id) ប្ដូរ pending → approved និងបង្កើត Session។
-- Reject ហៅ reject_order(payment_id) ប្ដូរ pending → rejected។
-- ការបិទ Order មានលក្ខខណ្ឌ status=pending ដើម្បីការពារចុចសម្រេចពីរដង។
-- ពេល Approve រយៈពេលថ្មីបូកបន្តពី Unlock ដែលនៅសល់។
+1. អ្នកប្រើចូលគណនី Website ហើយបង្កើត Order។
+2. Website បង្កើត Telegram deep link ដែលមាន Order ID។
+3. អ្នកប្រើបើក Link ហើយចុច Start។
+4. Bot ភ្ជាប់ Order ទៅ Telegram ID បន្ទាប់ពីពិនិត្យថាគណនីមិនបានភ្ជាប់ជាមួយអ្នកផ្សេង។
+5. អ្នកប្រើផ្ញើរូបបង្កាន់ដៃក្នុង Private Chat។
+6. Bot ផ្ញើរូបទៅ ADMIN_CHAT_ID ជាមួយប៊ូតុងអនុម័ត/បដិសេធ។
+7. Admin ID ត្រូវមានក្នុង ADMIN_IDS។
+8. Approve បង្កើត Session; Reject បិទ Order។
 
-## ៥. Troubleshooting
-- Bot មិនឆ្លើយ៖ ពិនិត្យ BOT_TOKEN, Railway Logs និង RAILWAY_ENVIRONMENT។
-- Admin មិនទទួលបង្កាន់ដៃ៖ ពិនិត្យ ADMIN_CHAT_ID និងសិទ្ធិ Bot ក្នុង Chat។
-- Admin គ្មានសិទ្ធិ៖ ពិនិត្យ numeric Telegram User ID ក្នុង ADMIN_IDS; មិនមែន username។
-- Order រកមិនឃើញ៖ ពិនិត្យ order_id, pending status និង deep link។
-- កុំដំណើរការ Bot polling ពីរ instance ជាមួយ token តែមួយ។
-- កុំបង្ហោះ Token ក្នុង Screenshot, GitHub issue ឬ Chat។ បើលេចធ្លាយ ត្រូវ rotate តាម BotFather។
+Bot រក្សា Order ID ដែលអ្នកប្រើបានបើក ដើម្បីជៀសវាងភ្ជាប់រូបបង្កាន់ដៃទៅ Order ខុស។ ប្រសិនបើមាន Order pending ច្រើន ហើយមិនបានជ្រើស Order ច្បាស់ Bot នឹងស្នើឱ្យបើក Link របស់ Order ម្ដងទៀត។
 
-សុវត្ថិភាពការទូទាត់៖ Bot បញ្ជូនបង្កាន់ដៃទៅ Admin ប៉ុណ្ណោះ។ Admin ត្រូវផ្ទៀងផ្ទាត់ការទូទាត់ដោយផ្ទាល់ មុន Approve។ OCR និងរូបភាពមិនមែនជាភស្តុតាងថាប្រាក់បានចូលគណនីទេ។
+## ៤. Payment review
+
+- Callback អនុម័ត៖ `pay:approve:<order_id>`
+- Callback បដិសេធ៖ `pay:reject:<order_id>`
+- អនុញ្ញាតតែ Admin ID ក្នុង ADMIN_IDS។
+- Order ត្រូវនៅ pending និងមាន Telegram ID។
+- Approve/Reject អាចដំណើរការបានតែម្តង។
+- ពេល Approve រយៈពេលថ្មីបូកបន្តពីសោដែលនៅសល់។
+
+**សុវត្ថិភាព៖** OCR មិនទាន់បានភ្ជាប់ក្នុង Runtime នេះទេ។ រូបភាព ឬ OCR confidence មិនអាចបញ្ជាក់ថាប្រាក់បានចូលគណនីទេ។ Admin ត្រូវពិនិត្យប្រតិបត្តិការពិតប្រាកដដោយដៃ។
+
+## ៥. ដោះស្រាយបញ្ហា
+
+- Bot មិនឆ្លើយ៖ ពិនិត្យ BOT_TOKEN និង Railway Logs។
+- Admin មិនទទួលរូប៖ កំណត់ ADMIN_CHAT_ID ហើយបន្ថែម Bot ទៅ Chat ដែលអាចទទួលសារ។
+- Admin ចុចហើយគ្មានសិទ្ធិ៖ ពិនិត្យ Telegram numeric ID ក្នុង ADMIN_IDS។
+- Conflict៖ ត្រូវមាន Polling instance តែមួយ; កុំបើក Worker ដាច់ដោយឡែក។
+- កុំបង្ហោះ Bot Token ក្នុង Chat, Screenshot ឬ GitHub។

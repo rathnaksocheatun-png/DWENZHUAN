@@ -12,11 +12,12 @@ def test_order_creation(test_app):
         from extensions import db
         db.session.add(user)
         db.session.commit()
-        order = create_order(user.id, "starter", Decimal("0.24"), 30)
+        order = create_order(user.id, "starter", Decimal("0.24"), 30, "Test Bank")
         saved = Payment.query.filter_by(order_id=order.order_id).one()
         assert saved.status == "pending"
         assert saved.amount == Decimal("0.24")
         assert saved.duration_minutes == 30
+        assert saved.bank_account_name == "Test Bank"
 
 
 def test_approval_creates_expected_expiry(test_app, monkeypatch):
@@ -26,7 +27,7 @@ def test_approval_creates_expected_expiry(test_app, monkeypatch):
         user = User(username="payer", password_hash="hash")
         db.session.add(user)
         db.session.commit()
-        order = create_order(user.id, "starter", Decimal("0.24"), 30)
+        order = create_order(user.id, "starter", Decimal("0.24"), 30, "Payer Bank")
         order.telegram_id = 123456
         db.session.commit()
         before = utcnow()

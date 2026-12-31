@@ -1,16 +1,24 @@
 # DWENZHUAN — Document Convert, Every Format
 
-DWENZHUAN ជា Web Application ប្រើ Flask សម្រាប់គ្រប់គ្រងគណនី កម្មង់កញ្ចប់ប្រើប្រាស់ និងបម្លែងឯកសារ PDF/Word/PowerPoint។
+DWENZHUAN ជា Web Application ប្រើ Flask សម្រាប់បម្លែងឯកសារ PDF, Word និង PowerPoint។ UI ជាភាសាខ្មែរ ហើយការប្រើប្រាស់ឧបករណ៍ត្រូវការ Login និង Unlock។
 
-> ស្ថានភាពកូដក្នុង PR នេះ៖ PDF → DOCX, DOCX → PDF, PPTX → PDF និង PDF → PPTX មាន converter និង Flask route។ PDF → PPTX បង្កើត Text Box ដែលអាចកែអត្ថបទបាន និងរក្សារូបភាពជារូបភាព PowerPoint; layout អាចខុសពី PDF ដើម ហើយមិនធានាថាតារាង/គំនូរវ៉ិចទ័រទាំងអស់កែបានដាច់ដោយឡែក។
+## ១. មុខងារបម្លែង
 
-## ១. តម្រូវការមុនដំឡើង
-- Python 3.11 និង Git
-- PostgreSQL សម្រាប់ Production; SQLite សម្រាប់ local test
-- Telegram Bot token ពី @BotFather សម្រាប់ Payment flow
-- Dockerfile ដំឡើង LibreOffice និង Khmer OS fonts សម្រាប់ Railway
+- PDF → DOCX: ស្រង់អត្ថបទ តារាង និងរូបភាពទៅ Word តាមរចនាសម្ព័ន្ធដែលអាចកែបាន។
+- DOCX → PDF: LibreOffice headless។
+- PDF → PPTX: អត្ថបទក្លាយជា Text Box ដែលអាចកែបាន និងរូបភាពក្លាយជា Picture Shapes។
+- PPTX → PDF: LibreOffice headless។
 
-## ២. ដំឡើង Local
+ចំណាំ៖ PDF និង Office មានរបៀបរៀបចំប្លង់ខុសគ្នា។ មិនអាចធានាថាឯកសារស្មុគស្មាញទាំងអស់រក្សា layout 100% ឬបម្លែងតារាង/វ៉ិចទ័រទៅជាធាតុដាច់ដោយឡែកដែលអាចកែបានទាំងស្រុងទេ។
+
+## ២. តម្រូវការមុនដំឡើង
+- Python 3.11
+- LibreOffice Writer/Impress និង Khmer OS fonts
+- libmagic
+- SQLite សម្រាប់ local; Production ត្រូវមាន Persistent Volume ឬ PostgreSQL
+- Telegram Bot token និង Admin configuration សម្រាប់ Payment flow
+
+## ៣. Local setup
 
 ```bash
 git clone https://github.com/rathnaksocheatun-png/DWENZHUAN.git
@@ -19,35 +27,30 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
-
-Windows PowerShell ប្រើ .venv\\Scripts\\Activate.ps1 ជំនួស source។ បង្កើត .env ពី .env.example រួចកំណត់តម្លៃចាំបាច់។ បន្ទាប់មក៖
-
-```bash
-python migrate.py
+cp .env.example .env
 python app.py
 ```
 
-បើក http://127.0.0.1:8080។ Local mode មិនចាប់ផ្ដើម Telegram Bot ដោយស្វ័យប្រវត្តិទេ លុះត្រាតែ RAILWAY_ENVIRONMENT មានតម្លៃ។
+បើក `http://127.0.0.1:8080`។ Local mode មិនចាប់ផ្ដើម Bot ដោយស្វ័យប្រវត្តិទេ លុះត្រាតែមាន `RAILWAY_ENVIRONMENT`។
 
-## ៣. Environment Variables
+## ៤. Environment Variables
 
-| ឈ្មោះ | ចាំបាច់ | អត្ថន័យ |
-|---|---|---|
-| SECRET_KEY | Production | សោ Flask session/CSRF; ត្រូវចៃដន្យ និងសម្ងាត់ |
-| DATABASE_URL | ណែនាំ | PostgreSQL URL; default SQLite |
-| BOT_TOKEN | Bot | Token ពី @BotFather |
-| ADMIN_CHAT_ID | Bot | Chat ID សម្រាប់ទទួលបង្កាន់ដៃ |
-| ADMIN_IDS | Bot Admin | Telegram User IDs ដែលអាច Approve/Reject; ច្រើន ID បំបែកដោយ comma |
-| TELEGRAM_BOT_USERNAME | អត់ | Username គ្មាន @; default dwenzhuan_payment_bot |
-| COOKIE_SECURE | ណែនាំ | ដាក់ 1 សម្រាប់ HTTPS |
-| FLASK_DEBUG | ទេ | ដាក់ 1 សម្រាប់ local debugging ប៉ុណ្ណោះ |
-| PORT | Host | Port របស់ Gunicorn; default 8080 |
-| RAILWAY_ENVIRONMENT | Railway | Railway កំណត់ស្វ័យប្រវត្តិ ហើយ app ប្រើវាដើម្បីចាប់ផ្ដើម Bot runtime |
+| ឈ្មោះ | អត្ថន័យ |
+|---|---|
+| SECRET_KEY | សោ Flask session/CSRF; ត្រូវមានតម្លៃចៃដន្យ និងសម្ងាត់ |
+| DATABASE_URL | SQLite URL ឬ PostgreSQL URL |
+| BOT_TOKEN | Token របស់ Telegram Bot |
+| ADMIN_CHAT_ID | Chat ID សម្រាប់ទទួលបង្កាន់ដៃ |
+| ADMIN_IDS | Telegram User ID របស់ Admin; ច្រើន ID បំបែកដោយ comma |
+| TELEGRAM_BOT_USERNAME | Username របស់ Bot ដោយគ្មាន @ |
+| COOKIE_SECURE | ដាក់ 1 នៅ HTTPS |
+| FLASK_DEBUG | ដាក់ 0 នៅ Production |
+| PORT | Railway កំណត់ដោយស្វ័យប្រវត្តិ |
+| RAILWAY_ENVIRONMENT | Railway កំណត់ដោយស្វ័យប្រវត្តិ ហើយ app ប្រើសម្រាប់ចាប់ផ្ដើម Bot |
 
-កុំ Commit .env ឬផ្ញើ BOT_TOKEN, Password, Database URL ពេញលេញ និង Secret Key ទៅអ្នកដទៃ។ បើ Token លេចធ្លាយ ត្រូវប្ដូរតាម BotFather។
+កុំ Commit `.env` ឬផ្ញើ Token, Password, Database URL និង Secret Key ទៅអ្នកដទៃ។
 
-## ៤. Packages
+## ៥. Payment packages
 
 | Package | តម្លៃ | រយៈពេល |
 |---|---:|---:|
@@ -55,29 +58,19 @@ python app.py
 | standard | $0.49 | 6 ម៉ោង |
 | pro | $0.99 | 12 ម៉ោង |
 
-តម្លៃ និងរយៈពេលកំណត់នៅ Server ក្នុង app.py។ API create-order បច្ចុប្បន្នត្រឡប់ qr_code_base64 = null; KHQR image generation មិនទាន់ភ្ជាប់តាម endpoint នេះ។ Admin ត្រូវពិនិត្យបង្កាន់ដៃដោយដៃ; OCR មិនមែនជាភស្តុតាងទូទាត់ទេ។
+តម្លៃកំណត់នៅ Server។ Order រក្សាឈ្មោះគណនីធនាគារដែលអ្នកប្រើបញ្ចូល។ Bot បញ្ជូនបង្កាន់ដៃទៅ Admin សម្រាប់ពិនិត្យដោយដៃ។ OCR មិនត្រូវប្រើជាភស្តុតាងទូទាត់ ឬអនុម័តស្វ័យប្រវត្តិទេ។
 
-## ៥. រចនាសម្ព័ន្ធសំខាន់
-- app.py — Flask app និង routes
-- auth.py — Register/Login/Logout
-- config.py — Environment configuration
-- database.py — SQLAlchemy models និង Order/Unlock logic
-- bot_runtime.py — Telegram polling runtime ដែល app.py ចាប់ផ្ដើមលើ Railway
-- core/pdf_to_docx.py — PDF → DOCX\n- core/docx_to_pdf.py និង core/pptx_to_pdf.py — Office → PDF តាម LibreOffice\n- core/pdf_to_pptx.py — PDF → PPTX ដោយ Text Box ដែលអាចកែបាន
-- extensions.py — Flask extensions
-- templates/ និង static/ — UI
-- Dockerfile — Python 3.11, LibreOffice packages, Khmer OS fonts និង Gunicorn
-
-## ៦. Deploy លើ Railway
-1. បើក Railway Project: https://railway.com/project/0542c566-9690-45da-bc60-767de7f19156
-2. ភ្ជាប់ Repository rathnaksocheatun-png/DWENZHUAN និង branch main។
-3. ប្រើ Dockerfile ដែលមានស្រាប់។
-4. Service → Variables បន្ថែម SECRET_KEY, DATABASE_URL, BOT_TOKEN, ADMIN_CHAT_ID, ADMIN_IDS, TELEGRAM_BOT_USERNAME, COOKIE_SECURE=1 និង FLASK_DEBUG=0។
-5. ភ្ជាប់ PostgreSQL សម្រាប់ទិន្នន័យ Production។ កុំទុកចិត្ត SQLite ក្នុង container ជា persistent storage។
-6. Deploy រួចពិនិត្យ /health និង Railway Logs។
-7. សាកល្បង Bot commands /start, /help និង /status។
-
-ចំណាំ៖ app.py ហៅ start_bot(app) នៅពេល RAILWAY_ENVIRONMENT មានតម្លៃ។ ដូច្នេះ Bot polling ដំណើរការក្នុង Web service process។ bot.py និង Procfile worker ជា legacy implementation; កុំបើក worker នោះជាមួយ bot_runtime.py ដោយមិនបានរៀបចំជាមុន ព្រោះមិនគួរមាន pollers ពីរប្រើ token តែមួយ។
+## ៦. រចនាសម្ព័ន្ធសំខាន់
+- `app.py` — Flask routes, payment order និង conversion endpoints
+- `auth.py` — Register/Login/Logout
+- `config.py` — Environment configuration
+- `database.py` — SQLAlchemy models, expiry និង additive schema migration
+- `bot_runtime.py` — Telegram polling ក្នុង Thread របស់ Web Service
+- `core/detector.py` — magic MIME, PDF signature និង OOXML validation
+- `core/pdf_to_docx.py` — PDF → DOCX
+- `core/docx_to_pdf.py`, `core/pptx_to_pdf.py` — LibreOffice conversion
+- `core/pdf_to_pptx.py` — editable text boxes និង picture shapes
+- `templates/`, `static/` — Khmer UI និង JavaScript
 
 ## ៧. Tests
 
@@ -86,10 +79,22 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-Tests ដែលបង្ហាញ SKIPPED ព្រោះ module មិនទាន់មាន មិនមែនជាការធានាថាមុខងារនោះដំណើរការទេ។ ពិនិត្យ GitHub Actions មុន Merge។
+Tests ដែល SKIPPED ព្រោះ module មិនទាន់មាន មិនមែនជាការធានាថាមុខងារនោះដំណើរការទេ។
 
-## ៨. ឯកសារផ្សេង
-- API.md — Flask routes និង API contract
-- BOT.md — Telegram commands និង Admin flow
-- DB.md — Database schema និង migration
-- CHANGELOG.md — ប្រវត្តិការផ្លាស់ប្ដូរ
+## ៨. Railway deployment
+
+1. បើក [Railway Project](https://railway.com/project/0542c566-9690-45da-bc60-767de7f19156)។
+2. ភ្ជាប់ Repository `rathnaksocheatun-png/DWENZHUAN`, branch `main` និង Dockerfile។
+3. កំណត់ Variables: `SECRET_KEY`, `BOT_TOKEN`, `ADMIN_CHAT_ID`, `ADMIN_IDS`, `TELEGRAM_BOT_USERNAME`, `DATABASE_URL`, `COOKIE_SECURE=1`, `FLASK_DEBUG=0`។
+4. ប្រសិនបើប្រើ SQLite ត្រូវភ្ជាប់ Railway Persistent Volume នៅ `/data` ហើយកំណត់ `DATABASE_URL=sqlite:////data/dwenzhuan.db`។ បើមិនដូច្នោះទេ DB ក្នុង Container មិនមានការធានាថារក្សាទុកឆ្លង Deploy ទេ។
+5. Dockerfile ប្រើ Gunicorn worker 1 និង timeout 600 វិនាទី។ Procfile ក៏មាន Web process តែមួយ; កុំបើក Bot worker ដាច់ដោយឡែក។
+6. Healthcheck path គឺ `/health`។ ត្រូវបាន HTTP 200 នៅពេល Database អាចឆ្លើយតប។
+7. Bot ត្រូវមាន BOT_TOKEN និង ADMIN_CHAT_ID។ ADMIN_IDS ត្រូវមាន Telegram numeric ID របស់អ្នកដែលចុច Approve/Reject។
+
+## ៩. KHQR image
+
+រូប KHQR ពិតមិនត្រូវបានបង្កើតជារូបក្លែងក្លាយទេ។ ដាក់រូប Merchant KHQR ដែលបានបញ្ជាក់ក្នុង `static/images/khqr.png`។ បើមិនទាន់មាន រូបភាពនឹងបង្ហាញសារជំនួស។
+
+## ១០. OCR
+
+Chakkhu OCR មិនទាន់បានភ្ជាប់ក្នុង Production Runtime។ វាជា model ស្គាល់អក្សរតាម text-line images; ការប្រើជាមួយរូបបង្កាន់ដៃទាំងមូលត្រូវការបន្ថែម line detection និងការសាកល្បង។ រហូតដល់មានការផ្ទៀងផ្ទាត់ពីធនាគារ ការអនុម័តត្រូវធ្វើដោយ Admin។
