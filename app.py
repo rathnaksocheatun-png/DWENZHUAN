@@ -5,14 +5,14 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, abort, render_template, request, send_file
+from flask import Flask, abort, jsonify, render_template, request, send_file
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from auth import auth
 from config import Config
 from core.pdf_to_docx import PdfConversionError, convert as convert_pdf_to_docx
-from database import Conversion, is_unlocked, unlock_expiry
+from database import Conversion, Payment, create_order, is_unlocked, unlock_expiry
 from extensions import bcrypt, csrf, db, login_manager
 from bot_runtime import start_bot
 
@@ -31,6 +31,53 @@ with app.app_context():
 # ចាប់ផ្ដើម Telegram Bot លើ Railway ដោយឡែកពី Flask request
 if os.getenv("RAILWAY_ENVIRONMENT"):
     start_bot(app)
+
+
+# កញ្ចប់ និងតម្លៃផ្លូវការកំណត់នៅ Server (មិនទុកចិត្តតម្លៃពី Browser)
+PAYMENT_PACKAGES = {
+    "starter": {"amount": 0.24, "duration_minutes": 30},
+    "standard": {"amount": 0.49, "duration_minutes": 360},
+    "pro": {"amount": 0.99, "duration_minutes": 720},
+}
+
+
+@app.post("/api/create-order")
+@login_required
+@csrf.exempt
+def api_create_order():
+    """បង្កើត Order ដែលភ្ជាប់ទៅគណនី Website របស់អ្នកប្រើប្រាស់។"""
+    payload = request.get_json(silent=True) or {}
+    package = str(payload.get("package", "")).strip().lower()
+    if package not in PAYMENT_PACKAGES:
+        return jsonify(success=False, error="កញ្ចប់មិនត្រឹមត្រូវទេ។"), 400
+    bank_name = str(payload.get("bank_account_name", "")).strip()
+    if not bank_name or len(bank_name) > 100:
+        return jsonify(success=False, error="សូមបញ្ចូលឈ្មោះគណនីធនាគារឱ្យបានត្រឹមត្រូវ។"), 400
+
+    # តម្លៃ និងរយៈពេលយកពី Server ផ្ទាល់ មិនយកពី Client។
+    details = PAYMENT_PACKAGES[package]
+    try:
+        order = create_order(
+            user_id=current_user.id,
+            package=package,
+            amount=details["amount"],
+            duration_minutes=details["duration_minutes"],
+        )
+        bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "dwenzhuan_payment_bot").lstrip("@")
+        telegram_link = f"https://t.me/{bot_username}?start=order_{order.order_id}"
+        return jsonify(
+            success=True,
+            order_id=order.order_id,
+            package=package,
+            amount=details["amount"],
+            status="pending",
+            telegram_link=telegram_link,
+            qr_code_base64=None,
+        ), 201
+    except Exception:
+        db.session.rollback()
+        logging.exception("Failed to create DWENZHUAN payment order.")
+        return jsonify(success=False, error="មិនអាចបង្កើតការបញ្ជាទិញបានទេ។ សូមព្យាយាមម្ដងទៀត។"), 500
 
 # បញ្ជីឧបករណ៍ (កែនៅទីនេះតែមួយកន្លែង)
 TOOLS = {
