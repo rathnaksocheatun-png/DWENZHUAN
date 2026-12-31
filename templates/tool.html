@@ -1,10 +1,33 @@
 {% extends "base.html" %}
 {% block title %}{{ tool.name }} | DWENZHUAN{% endblock %}
 {% block content %}
-<div class="container text-center py-5">
-  <div class="display-1" aria-hidden="true">{{ "🔓" if unlocked else "🔒" }}</div>
-  <h1 class="h3">{{ tool.name }}</h1>
-  <p>{{ "បានដោះសោ។ មុខងារនឹងបន្ថែមនៅជំហានបន្ទាប់។" if unlocked else "គណនីរបស់អ្នកកំពុងចាក់សោ។" }}</p>
-  <a href="{{ url_for('index') }}" class="btn btn-accent">ត្រឡប់ទៅទំព័រដើម</a>
-</div>
+<section class="container py-5" style="max-width: 720px;">
+  <div class="text-center mb-4">
+    <div class="display-3" aria-hidden="true">{{ "🔓" if unlocked else "🔒" }}</div>
+    <h1 class="h3">{{ tool.name }}</h1>
+    <p class="text-muted">បញ្ចូលឯកសារ .{{ tool.input_type }} ដើម្បីបម្លែងទៅ .{{ tool.output_type }}</p>
+  </div>
+
+  {% if unlocked %}
+    <form class="card card-body shadow-sm" method="post"
+          action="{{ url_for(tool.endpoint) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="conversionFile" class="form-label fw-bold">ជ្រើសរើសឯកសារ</label>
+      <input id="conversionFile" class="form-control mb-3" type="file"
+             name="file" accept=".{{ tool.input_type }}" required>
+      <p class="form-text">ទំហំឯកសារអតិបរមា 50MB។ សូមប្រើឯកសារដែលអ្នកមានសិទ្ធិប្រើប្រាស់។</p>
+      <button class="btn btn-primary w-100" type="submit">ចាប់ផ្ដើមបម្លែង</button>
+    </form>
+  {% else %}
+    <div class="alert alert-warning text-center">
+      សោផុតកំណត់ ឬមិនទាន់បានដោះសោ។ សូមបង់ប្រាក់ ហើយរង់ចាំ Admin ផ្ទៀងផ្ទាត់។
+    </div>
+    <div class="text-center">
+      <button type="button" class="btn btn-primary lock-item" data-lock="true">🔒 បើកការទូទាត់</button>
+    </div>
+  {% endif %}
+  <div class="text-center mt-4">
+    <a href="{{ url_for('index') }}" class="btn btn-link">ត្រឡប់ទៅទំព័រដើម</a>
+  </div>
+</section>
 {% endblock %}
