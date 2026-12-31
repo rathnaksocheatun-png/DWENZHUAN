@@ -1,4 +1,4 @@
-# Changelog
+# Changelog\n\n## Unreleased — Editable PDF → PPTX\n- បង្កើត PDF → PPTX ដោយបម្លែងអត្ថបទនីមួយៗទៅជា Text Box ដែលអាចកែបាន។\n- រក្សារូបភាព PDF ជា Picture Shapes ក្នុង PowerPoint។\n- បន្ថែម route ដែលទាមទារ Login និង Unlock ព្រមទាំងកត់ Conversion history។\n- កំណត់អតិបរមា 200 ទំព័រ និងបន្ថែម Tests សម្រាប់អត្ថបទ រូបភាព និង PDF មិនត្រឹមត្រូវ។\n
 
 កត់ត្រាការផ្លាស់ប្ដូរដែលអាចបញ្ជាក់បានពី Repository។ កូដដែលស្ថិតក្នុង Archive មិនមានន័យថាបានភ្ជាប់ទៅ Production រួចទេ។
 
