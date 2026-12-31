@@ -14,7 +14,8 @@
       <span class="small text-muted ms-auto" id="editorStatus" role="status">បានបើក Editor</span>
     </div>
     <div class="card-body">
-      <input type="hidden" id="editorCsrfToken" value="{{ csrf_token() }}">\n      <textarea id="documentContent" class="form-control" rows="22" spellcheck="false">{{ artifact.content }}</textarea>
+      <input type="hidden" id="editorCsrfToken" value="{{ csrf_token() }}">
+      <textarea id="documentContent" class="form-control" rows="22" spellcheck="false">{{ artifact.content }}</textarea>
     </div>
     <div class="card-footer d-flex flex-wrap gap-2">
       <form method="post" action="{{ url_for('editor.export_document', artifact_id=artifact.public_id) }}" id="exportForm" class="d-flex flex-wrap gap-2">
