@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import io
+from dataclasses import dataclass
 import json
 import logging
 import os
@@ -26,6 +28,64 @@ DEFAULT_MAX_PAGES = 200
 
 class PdfConversionError(Exception):
     """កំហុសដែលអាចបង្ហាញដល់អ្នកប្រើ។"""
+
+
+
+@dataclass
+class Item:
+    """Compatibility helper for the existing document-formatting tests."""
+    kind: str
+    bbox: tuple[float, float, float, float]
+    data: object
+    level: int | None = None
+    size: float = 11
+
+
+def heading_level(size: float) -> int | None:
+    """Map a font size to a basic Word heading level."""
+    for minimum, level in ((20, 0), (16, 1), (14, 2), (12, 3)):
+        if size >= minimum:
+            return level
+    return None
+
+
+def set_font(element) -> None:
+    """Apply the configured Khmer font to a Word run or style."""
+    fonts = element.get_or_add_rPr().get_or_add_rFonts()
+    for attribute in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        fonts.set(qn(attribute), FONT)
+
+
+def add_text(paragraph, text: str, size: float | None = None) -> None:
+    """Add text with Khmer font settings."""
+    run = paragraph.add_run(text)
+    run.font.name = FONT
+    set_font(run._element)
+    if size:
+        run.font.size = Pt(size)
+    if KHMER.search(text):
+        run.font.complex_script = True
+
+
+def write_item(document: Document, item: Item) -> None:
+    """Compatibility helper retained for existing table/image unit tests."""
+    if item.kind == "table":
+        rows = item.data
+        columns = max((len(row) for row in rows), default=0)
+        if not columns:
+            return
+        table = document.add_table(rows=len(rows), cols=columns)
+        table.style = "Table Grid"
+        for row_index, row in enumerate(rows):
+            for column_index, value in enumerate(row):
+                add_text(table.cell(row_index, column_index).paragraphs[0], value)
+    elif item.kind == "image":
+        document.add_paragraph().add_run().add_picture(
+            io.BytesIO(item.data), width=Pt(max(1, item.bbox[2] - item.bbox[0]))
+        )
+    else:
+        paragraph = document.add_paragraph()
+        add_text(paragraph, str(item.data), item.size)
 
 
 def _vision_annotate(images: list[bytes], api_key: str) -> list[str]:
