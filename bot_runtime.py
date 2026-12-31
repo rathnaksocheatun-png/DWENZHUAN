@@ -1,13 +1,16 @@
-"""Telegram Bot runtime សម្រាប់ DWENZHUAN (Polling)"""
+"""Telegram Bot runtime សម្រាប់ DWENZHUAN: Order, receipt និង Admin approval."""
 import asyncio
 import logging
 import os
 import threading
 
-from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import (
+    Application, CallbackQueryHandler, CommandHandler, ContextTypes,
+    MessageHandler, filters,
+)
 
-from database import User
+from database import Payment, User, approve_order, reject_order, unlock_expiry
 from extensions import db
 
 logger = logging.getLogger(__name__)
@@ -15,133 +18,204 @@ _bot_thread = None
 _bot_lock = threading.Lock()
 
 
+def _admin_user_ids():
+    raw = os.getenv("ADMIN_IDS", "")
+    values = {item.strip() for item in raw.split(",") if item.strip()}
+    chat_id = os.getenv("ADMIN_CHAT_ID", "").strip()
+    if chat_id and not chat_id.startswith("-"):
+        values.add(chat_id)
+    return values
+
+
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """ឆ្លើយតបពេលអ្នកប្រើចុច START"""
     telegram_user = update.effective_user
-    with context.application.bot_data["flask_app"].app_context():
+    flask_app = context.application.bot_data["flask_app"]
+    args = context.args or []
+    if args and args[0].startswith("order_"):
+        order_id = args[0][6:]
+        with flask_app.app_context():
+            order = Payment.query.filter_by(order_id=order_id, status="pending").first()
+            if not order:
+                message = "រកមិនឃើញ Order ឬ Order នេះមិនស្ថិតក្នុងស្ថានភាពរង់ចាំទេ។"
+            else:
+                account = db.session.get(User, order.user_id)
+                if account.telegram_id and account.telegram_id != telegram_user.id:
+                    message = "គណនី Website នេះបានភ្ជាប់ Telegram ផ្សេងរួចហើយ។ សូមទាក់ទង Admin។"
+                else:
+                    order.telegram_id = telegram_user.id
+                    db.session.commit()
+                    message = (
+                        f"បានភ្ជាប់ Order #{order.order_id} ជាមួយ Telegram របស់អ្នក។\n"
+                        f"កញ្ចប់៖ {order.package} | តម្លៃ៖ ${order.amount}\n"
+                        "សូមស្កេន KHQR នៅលើ Website ហើយផ្ញើរូបបង្កាន់ដៃនៅក្នុង Chat នេះ។"
+                    )
+            db.session.remove()
+        await update.effective_message.reply_text(message)
+        return
+
+    with flask_app.app_context():
         user = User.query.filter_by(telegram_id=telegram_user.id).first()
-        if user:
-            message = (
-                "សូមស្វាគមន៍មកកាន់ DWENZHUAN!\n"
-                f"គណនី Website របស់អ្នក៖ {user.username}\n"
-                "សូមប្រើ /status ដើម្បីពិនិត្យការភ្ជាប់គណនី។"
-            )
-        else:
-            message = (
-                "សូមស្វាគមន៍មកកាន់ DWENZHUAN! 👋\n\n"
-                "Bot កំពុងដំណើរការ។ ដើម្បីភ្ជាប់គណនី Website សូមចូល DWENZHUAN "
-                "ហើយយក Link Code របស់អ្នក បន្ទាប់មកផ្ញើ៖\n"
-                "/link លេខកូដរបស់អ្នក\n\n"
-                "ប្រើ /help ដើម្បីមើលជំនួយ។"
-            )
+        username = user.username if user else None
+        db.session.remove()
+    if username:
+        message = f"សូមស្វាគមន៍មកកាន់ DWENZHUAN! គណនី Website៖ {username}\nប្រើ /status ដើម្បីពិនិត្យស្ថានភាព។"
+    else:
+        message = (
+            "សូមស្វាគមន៍មកកាន់ DWENZHUAN! 👋\n"
+            "សូមបើក Telegram តាមតំណ Order ពី Website ដើម្បីភ្ជាប់ការទូទាត់។\n"
+            "ប្រើ /help ដើម្បីមើលជំនួយ។"
+        )
     await update.effective_message.reply_text(message)
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """បង្ហាញរបៀបប្រើ Bot"""
     await update.effective_message.reply_text(
         "ជំនួយ DWENZHUAN Bot\n\n"
-        "/start - ចាប់ផ្ដើម Bot\n"
-        "/link CODE - ភ្ជាប់គណនី Website\n"
-        "/status - ពិនិត្យការភ្ជាប់គណនី\n\n"
-        "សូមកុំផ្ញើពាក្យសម្ងាត់ ឬព័ត៌មានសម្ងាត់តាម Chat។"
-    )
-
-
-async def link_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """ភ្ជាប់ Telegram ID ទៅគណនីដោយ Link Code មួយដង"""
-    telegram_id = update.effective_user.id
-    if not context.args:
-        await update.effective_message.reply_text(
-            "សូមប្រើទម្រង់៖ /link លេខកូដរបស់អ្នក"
-        )
-        return
-
-    code = context.args[0].strip()
-    flask_app = context.application.bot_data["flask_app"]
-    with flask_app.app_context():
-        existing = User.query.filter_by(telegram_id=telegram_id).first()
-        if existing:
-            await update.effective_message.reply_text(
-                f"គណនីរបស់អ្នកបានភ្ជាប់រួចហើយ៖ {existing.username}"
-            )
-            return
-
-        user = User.query.filter_by(link_code=code).first()
-        if not user:
-            await update.effective_message.reply_text(
-                "Link Code មិនត្រឹមត្រូវ ឬត្រូវបានប្រើរួចហើយ។ សូមពិនិត្យម្ដងទៀត។"
-            )
-            return
-        if user.telegram_id and user.telegram_id != telegram_id:
-            await update.effective_message.reply_text(
-                "គណនីនេះបានភ្ជាប់ Telegram ផ្សេងរួចហើយ។"
-            )
-            return
-
-        user.telegram_id = telegram_id
-        db.session.commit()
-        username = user.username
-        db.session.remove()
-
-    await update.effective_message.reply_text(
-        f"ភ្ជាប់គណនី {username} បានជោគជ័យ! ✅"
+        "• បើកតំណ Telegram ពី Order នៅ Website\n"
+        "• ផ្ញើរូបបង្កាន់ដៃ KHQR នៅក្នុង Chat នេះ\n"
+        "/status - ពិនិត្យស្ថានភាពគណនី\n"
+        "សូមកុំផ្ញើពាក្យសម្ងាត់ ឬ Bot Token។"
     )
 
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """ពិនិត្យថា Telegram បានភ្ជាប់គណនី Website ឬនៅ"""
     telegram_id = update.effective_user.id
     flask_app = context.application.bot_data["flask_app"]
     with flask_app.app_context():
         user = User.query.filter_by(telegram_id=telegram_id).first()
+        expiry = unlock_expiry(telegram_id)
         username = user.username if user else None
         db.session.remove()
-
-    if username:
+    if expiry:
         await update.effective_message.reply_text(
-            f"បានភ្ជាប់គណនី DWENZHUAN៖ {username} ✅"
+            f"គណនី {username or ''} កំពុងដោះសោ។ ផុតកំណត់ (UTC)៖ {expiry:%Y-%m-%d %H:%M}"
         )
+    elif username:
+        await update.effective_message.reply_text(f"គណនី {username} បានភ្ជាប់ហើយ ប៉ុន្តែមិនមានម៉ោងដោះសោសកម្មទេ។")
     else:
+        await update.effective_message.reply_text("មិនទាន់មាន Order ភ្ជាប់ទេ។ សូមបង្កើត Order នៅ Website។")
+
+
+async def receipt_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    telegram_id = update.effective_user.id
+    flask_app = context.application.bot_data["flask_app"]
+    photo = update.effective_message.photo[-1]
+    with flask_app.app_context():
+        order = (Payment.query.filter_by(telegram_id=telegram_id, status="pending")
+                 .order_by(Payment.created_at.desc()).first())
+        if not order:
+            db.session.remove()
+            await update.effective_message.reply_text(
+                "មិនមាន Order កំពុងរង់ចាំសម្រាប់គណនីនេះទេ។ សូមបើកតំណ Order ពី Website ជាមុន។"
+            )
+            return
+        order.receipt_file_id = photo.file_id
+        order_id = order.order_id
+        amount = str(order.amount)
+        package = order.package
+        db.session.commit()
+        db.session.remove()
+
+    admin_chat_id = os.getenv("ADMIN_CHAT_ID", "").strip()
+    if not admin_chat_id:
         await update.effective_message.reply_text(
-            "មិនទាន់ភ្ជាប់គណនីទេ។ សូមប្រើ /link CODE"
+            "បានទទួលរូបបង្កាន់ដៃហើយ ប៉ុន្តែប្រព័ន្ធមិនទាន់កំណត់ Admin Chat ទេ។ សូមរង់ចាំការពិនិត្យ។"
         )
+        logger.warning("ADMIN_CHAT_ID is not configured; receipt %s awaits manual review.", order_id)
+        return
+
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("អនុម័ត", callback_data=f"pay:approve:{order_id}"),
+        InlineKeyboardButton("បដិសេធ", callback_data=f"pay:reject:{order_id}"),
+    ]])
+    caption = f"DWENZHUAN Payment Review\nOrder: {order_id}\nPackage: {package}\nAmount: ${amount}\nTelegram ID: {telegram_id}"
+    await context.bot.send_photo(
+        chat_id=admin_chat_id, photo=photo.file_id, caption=caption, reply_markup=keyboard
+    )
+    await update.effective_message.reply_text(
+        f"បានទទួលបង្កាន់ដៃសម្រាប់ Order #{order_id}។ កំពុងរង់ចាំ Admin ពិនិត្យ។"
+    )
+
+
+async def review_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    allowed = _admin_user_ids()
+    if str(query.from_user.id) not in allowed:
+        await query.answer("គ្មានសិទ្ធិ Admin ទេ។", show_alert=True)
+        return
+
+    parts = (query.data or "").split(":")
+    if len(parts) != 3:
+        return
+    action, order_id = parts[1], parts[2]
+    flask_app = context.application.bot_data["flask_app"]
+    with flask_app.app_context():
+        order = Payment.query.filter_by(order_id=order_id).first()
+        if not order or order.status != "pending" or not order.telegram_id:
+            db.session.remove()
+            await query.edit_message_caption(caption=f"Order {order_id}: មិនអាចដំណើរការបាន (បានបិទ ឬមិនត្រឹមត្រូវ)។")
+            return
+        telegram_id = order.telegram_id
+        payment_id = order.id
+        if action == "approve":
+            result = approve_order(payment_id)
+        elif action == "reject":
+            result = reject_order(payment_id)
+        else:
+            db.session.remove()
+            return
+        db.session.remove()
+
+    if not result:
+        await query.edit_message_caption(caption=f"Order {order_id}: បានដំណើរការរួចហើយ។")
+        return
+    if action == "approve":
+        await context.bot.send_message(
+            chat_id=telegram_id,
+            text=f"ការទូទាត់ Order #{order_id} ត្រូវបានអនុម័ត! ✅\nគណនីរបស់អ្នកត្រូវបានដោះសោ។"
+        )
+        await query.edit_message_caption(caption=f"Order {order_id}: APPROVED ✅")
+    else:
+        await context.bot.send_message(
+            chat_id=telegram_id,
+            text=f"ការទូទាត់ Order #{order_id} មិនត្រូវបានអនុម័តទេ។ សូមពិនិត្យបង្កាន់ដៃ ហើយទាក់ទង Admin។"
+        )
+        await query.edit_message_caption(caption=f"Order {order_id}: REJECTED")
 
 
 def _run_bot(flask_app, token):
-    """ដំណើរការ Telegram long polling នៅក្នុង thread ដាច់ដោយឡែក"""
     try:
-        # បង្កើត Event Loop ផ្ទាល់ខ្លួន ព្រោះ Bot រត់ក្នុង thread មួយផ្សេងពី Gunicorn។
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         application = Application.builder().token(token).build()
         application.bot_data["flask_app"] = flask_app
         application.add_handler(CommandHandler("start", start_command))
         application.add_handler(CommandHandler("help", help_command))
-        application.add_handler(CommandHandler("link", link_command))
         application.add_handler(CommandHandler("status", status_command))
-        logger.info("DWENZHUAN Telegram Bot is starting with polling.")
-        # បិទការប្រើ signal handler ព្រោះ Bot ដំណើរការនៅក្នុង thread។
+        application.add_handler(MessageHandler(filters.PHOTO, receipt_photo))
+        application.add_handler(CallbackQueryHandler(review_payment, pattern=r"^pay:(approve|reject):"))
+        logger.info("DWENZHUAN Telegram Bot polling is starting.")
         application.run_polling(stop_signals=None)
     except Exception:
         logger.exception("DWENZHUAN Telegram Bot stopped unexpectedly.")
 
 
 def start_bot(flask_app):
-    """ចាប់ផ្ដើម Bot តែម្តងក្នុង process នីមួយៗ"""
     global _bot_thread
     token = os.getenv("BOT_TOKEN", "").strip()
     if not token:
-        logger.warning("BOT_TOKEN មិនទាន់បានកំណត់។ Telegram Bot មិនបានចាប់ផ្ដើមទេ។")
+        logger.warning("BOT_TOKEN is not configured; Telegram Bot was not started.")
         return
-
+    # httpx logs request URLs containing bot tokens; suppress them to protect credentials.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+    logging.getLogger("telegram").setLevel(logging.WARNING)
     with _bot_lock:
         if _bot_thread and _bot_thread.is_alive():
             return
         _bot_thread = threading.Thread(
-            target=_run_bot,
-            args=(flask_app, token),
-            name="dwenzhuan-telegram-bot",
-            daemon=True,
+            target=_run_bot, args=(flask_app, token),
+            name="dwenzhuan-telegram-bot", daemon=True,
         )
         _bot_thread.start()
