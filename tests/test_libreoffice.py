@@ -64,12 +64,19 @@ class _FixedTempDir:
 
 def test_timeout_is_converted_to_safe_error(monkeypatch, sample_docx, tmp_path):
     class SlowProcess:
+        pid = 12345
+        def __init__(self):
+            self.calls = 0
         def communicate(self, timeout):
-            raise subprocess.TimeoutExpired("soffice", timeout)
+            self.calls += 1
+            if self.calls == 1:
+                raise subprocess.TimeoutExpired("soffice", timeout)
+            return b"", b""
         def kill(self):
             pass
 
     monkeypatch.setattr(libreoffice.shutil, "which", lambda _name: "/usr/bin/soffice")
     monkeypatch.setattr(libreoffice.subprocess, "Popen", lambda *_a, **_k: SlowProcess())
+    monkeypatch.setattr(libreoffice.os, "killpg", lambda *_a: None)
     with pytest.raises(ConversionError, match="ហួសពេល"):
         libreoffice.to_pdf(str(sample_docx), str(tmp_path))
