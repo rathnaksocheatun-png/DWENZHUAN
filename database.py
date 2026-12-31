@@ -111,7 +111,7 @@ def _expire_old_sessions(telegram_id=None):
     query.update({"is_unlocked": False}, synchronize_session=False)
 
 
-def unlock_expiry(telegram_id):
+def unlock_expiry(telegram_id, commit=True):
     """ថ្ងៃផុតកំណត់ចុងក្រោយដែលនៅមានសុពលភាព ឬ None។"""
     if not telegram_id:
         return None
@@ -125,7 +125,8 @@ def unlock_expiry(telegram_id):
            .first())
     if row:
         row.last_check = now
-    db.session.commit()
+    if commit:
+        db.session.commit()
     return row.expires_at if row else None
 
 
@@ -176,7 +177,7 @@ def approve_order(payment_id):
         return None
 
     now = utcnow()
-    current = unlock_expiry(order.telegram_id)
+    current = unlock_expiry(order.telegram_id, commit=False)
     expires = (current or now) + timedelta(minutes=order.duration_minutes)
     order.verified_at = now
     order.expires_at = expires
