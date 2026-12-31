@@ -65,3 +65,18 @@ def test_pdf_image_becomes_picture_shape(tmp_path, tiny_png):
     result = convert(str(source), str(tmp_path / "out"))
     deck = Presentation(result)
     assert any(shape.shape_type == 13 for shape in deck.slides[0].shapes)
+
+def test_khmer_text_sets_complex_script_font():
+    """អត្ថបទខ្មែរត្រូវកំណត់ font complex-script ក្នុង PowerPoint XML។"""
+    from core.pdf_to_pptx import _add_text_span
+
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    _add_text_span(
+        slide,
+        {"text": "សាកល្បងអក្សរខ្មែរ", "bbox": [10, 10, 90, 30],
+         "size": 12, "flags": 0, "color": 0},
+        100, 100, 13.333, 7.5, 0, 0, 0.1,
+    )
+    xml = slide.shapes[0]._element.xml
+    assert 'typeface="Khmer OS Siemreap"' in xml
