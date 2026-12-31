@@ -10,6 +10,8 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE, MSO_ANCHOR
 from pptx.util import Inches, Pt
+from pptx.oxml.ns import qn
+from pptx.oxml.xmlchemy import OxmlElement
 
 from core.errors import ConversionError
 
@@ -66,7 +68,12 @@ def _add_text_span(slide, span: dict, page_width: float, page_height: float,
     run.font.color.rgb = _rgb(span.get("color", 0))
     # កំណត់ font សម្រាប់ Khmer complex-script ដាច់ដោយឡែកពី Latin។
     if _has_khmer(text):
-        run._r.get_or_add_rPr().get_or_add_cs().typeface = "Khmer OS Siemreap"
+        properties = run._r.get_or_add_rPr()
+        complex_script = properties.find(qn("a:cs"))
+        if complex_script is None:
+            complex_script = OxmlElement("a:cs")
+            properties.append(complex_script)
+        complex_script.set("typeface", "Khmer OS Siemreap")
 
 
 def _add_image(slide, block: dict, offset_x: float, offset_y: float,
