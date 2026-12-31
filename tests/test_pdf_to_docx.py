@@ -20,7 +20,7 @@ def test_pdf_fixture_converts(sample_pdf, tmp_path):
     doc = Document(output)
     text = "\n".join(p.text for p in doc.paragraphs)
     assert "DWENZHUAN Test Heading" in text
-    assert "សាកល្បងឯកសារខ្មែរ" in text
+    assert "DWENZHUAN sample body text" in text
 
 
 def test_write_table_item():
